@@ -111,7 +111,7 @@ class VocabookRoomTest {
     @Test
     fun importCsv_addsNewWordsAndSkipsExistingAndBlankRows() =
         runBlocking {
-            val repository = DefaultVocabookRepository(database.deckDao(), database.wordDao())
+            val repository = DefaultVocabookRepository(database.deckDao(), database.wordDao(), database.wrongAnswerDao())
             val deckId = repository.createDeck("가져오기")
             repository.addWord(deckId, term = "apple", meaning = "사과", example = "", memo = "")
 
@@ -137,7 +137,7 @@ class VocabookRoomTest {
     @Test
     fun exportCsv_writesAllWordsOfDeck() =
         runBlocking {
-            val repository = DefaultVocabookRepository(database.deckDao(), database.wordDao())
+            val repository = DefaultVocabookRepository(database.deckDao(), database.wordDao(), database.wrongAnswerDao())
             val deckId = repository.createDeck("내보내기")
             repository.addWord(deckId, term = "apple", meaning = "사과", example = "An apple.", memo = "")
             repository.addWord(deckId, term = "book", meaning = "책", example = "", memo = "read a book")

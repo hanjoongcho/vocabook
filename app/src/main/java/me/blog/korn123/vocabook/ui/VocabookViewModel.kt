@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import me.blog.korn123.vocabook.VocabookApplication
 import me.blog.korn123.vocabook.data.VocabookRepository
 import me.blog.korn123.vocabook.domain.QuizEngine
+import me.blog.korn123.vocabook.domain.WrongAnswerRules
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
@@ -20,6 +21,8 @@ import me.blog.korn123.vocabook.model.QuizState
 import me.blog.korn123.vocabook.model.Screen
 import me.blog.korn123.vocabook.model.VocabookUiState
 import me.blog.korn123.vocabook.model.Word
+import me.blog.korn123.vocabook.model.WrongNote
+import me.blog.korn123.vocabook.model.WrongReviewState
 import kotlin.random.Random
 
 class VocabookViewModel @JvmOverloads constructor(
@@ -32,27 +35,37 @@ class VocabookViewModel @JvmOverloads constructor(
 
     init {
         viewModelScope.launch {
-            combine(repository.observeDecks(), repository.observeAllWords()) { decks, words ->
-                val summaries =
-                    decks.map { deck ->
-                        val deckWords = words.filter { it.deckId == deck.id }
-                        DeckSummary(
-                            deck = deck,
-                            wordCount = deckWords.size,
-                            memorizedCount = deckWords.count { it.isMemorized },
+            combine(
+                repository.observeDecks(),
+                repository.observeAllWords(),
+                repository.observeWrongAnswers(),
+            ) { decks, words, wrongAnswers -> Triple(decks, words, wrongAnswers) }
+                .collect { (decks, words, wrongAnswers) ->
+                    val summaries =
+                        decks.map { deck ->
+                            val deckWords = words.filter { it.deckId == deck.id }
+                            DeckSummary(
+                                deck = deck,
+                                wordCount = deckWords.size,
+                                memorizedCount = deckWords.count { it.isMemorized },
+                            )
+                        }
+                    val wordsById = words.associateBy { it.id }
+                    val wrongNotes =
+                        WrongAnswerRules
+                            .order(wrongAnswers)
+                            .filter { it.isActive }
+                            .mapNotNull { answer -> wordsById[answer.wordId]?.let { WrongNote(word = it, wrongAnswer = answer) } }
+                    _uiState.update { state ->
+                        state.copy(
+                            decks = summaries,
+                            allWords = words,
+                            wrongNotes = wrongNotes,
+                            isLoading = false,
+                            screen = state.screen.withoutDeletedDeck(summaries),
                         )
                     }
-                summaries to words
-            }.collect { (summaries, words) ->
-                _uiState.update { state ->
-                    state.copy(
-                        decks = summaries,
-                        allWords = words,
-                        isLoading = false,
-                        screen = state.screen.withoutDeletedDeck(summaries),
-                    )
                 }
-            }
         }
     }
 
@@ -63,22 +76,48 @@ class VocabookViewModel @JvmOverloads constructor(
     }
 
     fun goHome() {
-        _uiState.update { it.copy(screen = Screen.Home, flashcard = null, quiz = QuizState.Idle) }
+        _uiState.update {
+            it.copy(
+                screen = Screen.Home,
+                flashcard = null,
+                quiz = QuizState.Idle,
+                wrongReview = WrongReviewState.Idle,
+            )
+        }
+    }
+
+    /** `deckId`가 `null`이면 모든 단어장의 오답을 모은 오답 노트를 엽니다. */
+    fun openWrongNotes(deckId: Long?) {
+        _uiState.update { state ->
+            state.copy(
+                screen = Screen.WrongNotes(deckId),
+                flashcard = null,
+                quiz = QuizState.Idle,
+                wrongReview = WrongReviewState.Idle,
+            )
+        }
     }
 
     fun goBack() {
         _uiState.update { state ->
+            val screen = state.screen
+            // 복습 중에는 뒤로 가기가 오답 노트 목록으로 돌아옵니다.
+            if (screen is Screen.WrongNotes && state.wrongReview !is WrongReviewState.Idle) {
+                return@update state.copy(wrongReview = WrongReviewState.Idle)
+            }
             val target =
-                when (val screen = state.screen) {
+                when (screen) {
                     Screen.Home -> Screen.Home
                     is Screen.DeckDetail -> Screen.Home
                     is Screen.Flashcard -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                     is Screen.Quiz -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
+                    is Screen.WrongNotes -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                 }
             state.copy(
                 screen = target,
                 flashcard = if (target is Screen.Flashcard) state.flashcard else null,
                 quiz = if (target is Screen.Quiz) state.quiz else QuizState.Idle,
+                wrongReview = WrongReviewState.Idle,
             )
         }
     }
@@ -118,6 +157,7 @@ class VocabookViewModel @JvmOverloads constructor(
                     screen = if (state.screen is Screen.DeckDetail) Screen.Home else state.screen,
                     flashcard = null,
                     quiz = QuizState.Idle,
+                    wrongReview = WrongReviewState.Idle,
                     notice = Notice.DeckDeleted,
                 )
             }
@@ -194,11 +234,17 @@ class VocabookViewModel @JvmOverloads constructor(
     /**
      * 지금 카드의 암기 상태를 저장하고 다음 카드로 넘어갑니다.
      * 마지막 카드였다면 원래 화면(단어장 또는 홈)으로 돌아가며 끝났다고 알려 줍니다.
+     * `다시 볼래요`로 표시한 단어는 오답 노트에도 함께 넣습니다.
      */
     fun markFlashcard(memorized: Boolean) {
         val session = _uiState.value.flashcard ?: return
         val word = session.current
-        viewModelScope.launch { repository.setMemorized(word.id, memorized) }
+        viewModelScope.launch {
+            repository.setMemorized(word.id, memorized)
+            if (!memorized) {
+                repository.recordWrongAnswer(word.id, chosenAnswer = "")
+            }
+        }
 
         val updatedWords =
             session.words.map { candidate ->
@@ -256,9 +302,21 @@ class VocabookViewModel @JvmOverloads constructor(
     }
 
     fun selectQuizChoice(index: Int) {
-        _uiState.update { state ->
-            val current = state.quiz as? QuizState.InProgress ?: return@update state
-            state.copy(quiz = QuizState.InProgress(QuizEngine.answer(current.session, index)))
+        val snapshot = _uiState.value
+        val current = snapshot.quiz as? QuizState.InProgress ?: return
+        val session = current.session
+        if (session.isAnswered) {
+            return
+        }
+        val question = session.current
+        val answered = QuizEngine.answer(session, index)
+        if (answered == session) {
+            return
+        }
+        _uiState.update { it.copy(quiz = QuizState.InProgress(answered)) }
+        if (!QuizEngine.isCorrect(question, index)) {
+            val chosen = question.choices.getOrNull(index).orEmpty()
+            viewModelScope.launch { repository.recordWrongAnswer(question.wordId, chosen) }
         }
     }
 
@@ -281,6 +339,80 @@ class VocabookViewModel @JvmOverloads constructor(
                 else -> (_uiState.value.screen as? Screen.Quiz)?.deckId
             }
         startQuiz(deckId)
+    }
+
+    // ------------------------------------------------------------------ 오답 노트
+
+    /** 오답 노트에서 활성 오답만 모아 집중 복습을 시작합니다. */
+    fun startWrongReview() {
+        val state = _uiState.value
+        val screen = state.screen as? Screen.WrongNotes ?: return
+        val targets = WrongAnswerRules.reviewWords(state.wrongNotesFor(screen.deckId).map { it.wrongAnswer }, state.allWords)
+        val deckName = screen.deckId?.let { state.summaryOf(it)?.deck?.name }
+        when (val result = QuizEngine.buildQuiz(targets, choicePool = state.allWords, random = random)) {
+            is QuizEngine.BuildResult.Ready ->
+                _uiState.update {
+                    it.copy(
+                        wrongReview =
+                            WrongReviewState.InProgress(
+                                QuizSession(deckId = screen.deckId, deckName = deckName, questions = result.questions),
+                            ),
+                    )
+                }
+            is QuizEngine.BuildResult.NotEnoughWords ->
+                _uiState.update { it.copy(wrongReview = WrongReviewState.NotEnoughWords(result.available)) }
+        }
+    }
+
+    /** 집중 복습에서 답을 골랐습니다. 맞히면 오답 노트에서 해제하고, 틀리면 누적합니다. */
+    fun selectWrongReviewChoice(index: Int) {
+        val snapshot = _uiState.value
+        val current = snapshot.wrongReview as? WrongReviewState.InProgress ?: return
+        val session = current.session
+        if (session.isAnswered) {
+            return
+        }
+        val question = session.current
+        val answered = QuizEngine.answer(session, index)
+        if (answered == session) {
+            return
+        }
+        _uiState.update { it.copy(wrongReview = WrongReviewState.InProgress(answered)) }
+        val chosen = question.choices.getOrNull(index).orEmpty()
+        viewModelScope.launch {
+            if (QuizEngine.isCorrect(question, index)) {
+                repository.releaseWrongAnswer(question.wordId)
+            } else {
+                repository.recordWrongAnswer(question.wordId, chosen)
+            }
+        }
+    }
+
+    fun advanceWrongReview() {
+        _uiState.update { state ->
+            val current = state.wrongReview as? WrongReviewState.InProgress ?: return@update state
+            if (current.session.isLast) {
+                state.copy(wrongReview = WrongReviewState.Finished(current.session))
+            } else {
+                state.copy(wrongReview = WrongReviewState.InProgress(QuizEngine.advance(current.session)))
+            }
+        }
+    }
+
+    /** 복습을 마친 단어를 오답 노트에서 해제합니다. 누적 횟수는 이력으로 남습니다. */
+    fun releaseWrongAnswer(wordId: Long) {
+        viewModelScope.launch {
+            repository.releaseWrongAnswer(wordId)
+            _uiState.update { it.copy(notice = Notice.WrongAnswerReleased) }
+        }
+    }
+
+    /** 오답 노트를 비웁니다. `deckId`가 `null`이면 모든 단어장이 대상입니다. */
+    fun clearWrongAnswers(deckId: Long?) {
+        viewModelScope.launch {
+            val cleared = repository.clearWrongAnswers(deckId)
+            _uiState.update { it.copy(notice = if (cleared > 0) Notice.WrongNotesCleared(cleared) else null) }
+        }
     }
 
     // --------------------------------------------------------------- CSV 파일
