@@ -1,0 +1,113 @@
+# vocabook
+
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
+
+내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 퀴즈로 외운 정도를 확인합니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
+
+현재 버전은 첫 MVP인 **v0.0.1**입니다.
+
+## 주요 기능
+
+### 단어장(덱) 관리
+
+- 단어장을 여러 개 만들고 이름을 바꾸거나 지울 수 있습니다.
+- 앱을 처음 실행하면 바로 써 볼 수 있도록 **기초 필수 영단어 10개**가 든 샘플 단어장이 자동으로 만들어집니다.
+- 홈 화면에서 단어장마다 전체 단어 수와 외운 단어 수, 진행률을 한눈에 봅니다.
+- 단어장을 지우면 그 안의 단어도 함께 지워집니다(확인 다이얼로그를 거칩니다).
+
+### 단어 CRUD
+
+- 영단어, 뜻, 예문, 메모를 입력해 단어를 추가·수정·삭제합니다.
+- 같은 단어장 안에서 철자가 같은 단어는 두 번 저장되지 않습니다.
+- 단어마다 `외움` / `복습 필요` 상태를 직접 바꿀 수 있고, 이 상태는 플래시카드의 `외웠어요` / `다시 볼래요`와 같은 값입니다.
+- 영단어와 뜻은 필수, 예문과 메모는 선택입니다.
+
+### CSV 가져오기 · 내보내기
+
+- 단어장 상세 화면에서 **CSV 가져오기**(SAF 파일 선택)와 **CSV 내보내기**(SAF 저장 위치 선택)를 쓸 수 있습니다.
+- 형식은 `word,meaning,example,memo` 헤더 한 줄 + 데이터 줄입니다.
+
+  ```csv
+  word,meaning,example,memo
+  apple,사과,I eat an apple every morning.,복수형 apples
+  triage,"우선순위 분류, 중증도 선별","Nurses triage patients first.","발음: 트리아쥬"
+  ```
+
+- 쉼표·줄바꿈·큰따옴표가 든 값은 큰따옴표로 감싸고 내부 `"`는 `""`로 씁니다(표준 CSV). UTF-8 BOM이 붙은 파일도 그대로 읽습니다.
+- 헤더 이름은 `word`/`단어`, `meaning`/`뜻`, `example`/`예문`, `memo`/`메모` 등 한국어·영어 별칭을 받아들이고, 헤더가 없으면 `word,meaning,example,memo` 순서로 읽습니다.
+- 이미 있는 단어, 영단어가 비어 있는 줄은 건너뛰고, 가져온 수와 건너뛴 수를 알려 줍니다.
+
+### 플래시카드
+
+- 카드를 탭하면 앞면(영단어)과 뒷면(뜻·예문·메모)이 3D로 뒤집힙니다.
+- **발음 듣기** 버튼으로 안드로이드 기본 TTS가 영어 발음을 읽어 줍니다(미국식, 약간 천천히).
+- `외웠어요`는 그 단어를 외움으로 저장하고, `다시 볼래요`는 복습 필요로 되돌린 뒤 다음 카드로 넘어갑니다.
+- 단어장을 골라 시작하거나, 홈에서 전체 단어장의 단어를 한 번에 섞어 복습할 수 있습니다.
+
+### 4지선다 퀴즈
+
+- 고른 단어장(또는 전체 단어)에서 최대 10문제를 무작위로 냅니다.
+- 보기는 서로 다른 단어의 뜻 4개로 만들고, 정답 위치도 매번 섞입니다.
+- 답을 고르면 즉시 정답/오답을 색과 아이콘으로 보여 주고, 오답이면 정답을 함께 알려 줍니다.
+- 마지막 문제를 풀면 정답 수·정확도·격려 문구가 나오고 `다시 풀기`로 새 판을 시작합니다.
+- 단어가 4개보다 적으면 퀴즈를 만들 수 없다고 안내하고 단어 추가로 이어 줍니다.
+
+## 다운로드 · 설치
+
+- 아직 GitHub Release가 없습니다. 서명 APK는 `v*` 태그를 푸시하면 GitHub Actions(`Release APK`)가 빌드해 Release에 첨부합니다.
+- 최소 지원 버전은 Android 8.0(API 26)입니다.
+- 직접 빌드하려면 Android Studio에서 이 저장소를 열고 `Run`을 실행하거나, 아래 명령으로 디버그 APK를 만듭니다.
+
+```bash
+./gradlew assembleDebug
+# app/build/outputs/apk/debug/app-debug.apk
+```
+
+## 빌드 · 테스트
+
+| 항목 | 값 |
+| --- | --- |
+| 언어 | Kotlin 2.4.21 |
+| UI | Jetpack Compose (BOM 2026.09.00), Material 3 1.4.0, material-icons-extended 1.7.8 |
+| 아키텍처 | MVVM — `AndroidViewModel` + `StateFlow<VocabookUiState>` 단방향 상태 관리, 단일 모듈 `:app` |
+| 빌드 | Android Gradle Plugin 9.4.1, Gradle 9.6.0, JDK 17 |
+| SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 |
+| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words` 테이블, DB 버전 1) |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — 모두 `app/src/test`(JVM) |
+| 라이선스 | GPL-3.0 |
+
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
+
+릴리스 버전은 `app/build.gradle.kts`의 `appVersionCode` / `appVersionName` 기본값을 쓰고, 필요하면
+`-PversionCode=2 -PversionName=0.0.2`로 덮어쓸 수 있습니다. 서명은 `ANDROID_KEYSTORE_PATH`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 환경변수가 모두 있을 때만 켜집니다.
+
+## 프로젝트 구조
+
+```text
+app/src/main/java/me/blog/korn123/vocabook/
+├── VocabookApplication.kt   # 수동 DI 진입점 (Room DB → Repository)
+├── MainActivity.kt          # Compose 진입점, ViewModel 연결
+├── model/                   # 순수 Kotlin 모델·상태 (Deck, Word, Screen, 퀴즈 세션, UiState)
+├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine) — Android 의존 없음
+├── data/                    # VocabookRepository + Room DAO·Entity·Database
+└── ui/                      # Compose 화면, VocabookViewModel, 테마
+```
+
+자세한 계층 규칙·DB 스키마·문자열 규약은 [AGENTS.md](./AGENTS.md)에 정리해 두었습니다.
+
+## 로드맵
+
+MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행합니다.
+
+1. 오답 노트 및 집중 복습 모드
+2. 스펠링 직접 입력 퀴즈 모드
+3. 복습 주기(SRS) / 오늘의 복습
+4. 학습 통계 대시보드
+5. 한·영 다국어 지원
+
+## 라이선스
+
+GPL-3.0. 자세한 내용은 [LICENSE](./LICENSE)를 참고하세요.
