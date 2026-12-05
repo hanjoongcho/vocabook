@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">vocabook</string>
+
+    <!-- 공통 -->
+    <string name="action_cancel">취소</string>
+    <string name="action_delete">삭제</string>
+    <string name="action_save">저장</string>
+    <string name="action_add">추가</string>
+    <string name="action_back">뒤로</string>
+    <string name="action_home">홈으로</string>
+    <string name="action_more">더 보기</string>
+    <string name="label_example">예문</string>
+    <string name="label_memo">메모</string>
+
+    <!-- 홈 -->
+    <string name="home_tagline">나만의 영어 단어장</string>
+    <string name="home_loading">단어장을 불러오는 중…</string>
+    <string name="home_summary_title">내 학습 현황</string>
+    <string name="home_total_words">전체 단어 %1$d개</string>
+    <string name="home_memorized_words">외운 단어 %1$d개</string>
+    <string name="home_progress_percent">%1$d%%</string>
+    <string name="home_decks_title">내 단어장</string>
+    <string name="home_deck_add">새 단어장</string>
+    <string name="home_deck_empty_title">아직 단어장이 없어요</string>
+    <string name="home_deck_empty_body">새 단어장을 만들고 단어를 추가해 보세요.</string>
+    <string name="home_deck_word_count">단어 %1$d개</string>
+    <string name="home_deck_memorized_count">외움 %1$d개</string>
+    <string name="home_study_all_title">전체 단어로 공부</string>
+    <string name="home_study_all_body">모든 단어장의 %1$d개 단어를 한 번에 복습해요</string>
+    <string name="home_flashcard">플래시카드</string>
+    <string name="home_quiz">4지선다 퀴즈</string>
+    <string name="home_deck_menu_rename">이름 변경</string>
+    <string name="home_deck_menu_delete">단어장 삭제</string>
+    <string name="home_deck_delete_confirm_title">단어장을 삭제할까요?</string>
+    <string name="home_deck_delete_confirm_body">‘%1$s’와 안에 있는 단어 %2$d개가 함께 지워집니다. 되돌릴 수 없어요.</string>
+
+    <!-- 단어장 만들기 · 이름 변경 -->
+    <string name="deck_create_title">새 단어장</string>
+    <string name="deck_create_label">단어장 이름</string>
+    <string name="deck_create_placeholder">예: 토익 빈출 단어</string>
+    <string name="deck_rename_title">단어장 이름 변경</string>
+
+    <!-- 단어장 상세 -->
+    <string name="deck_detail_words">단어 %1$d개</string>
+    <string name="deck_detail_memorized">외운 단어 %1$d개</string>
+    <string name="deck_detail_add_word">단어 추가</string>
+    <string name="deck_detail_import_csv">CSV 가져오기</string>
+    <string name="deck_detail_export_csv">CSV 내보내기</string>
+    <string name="deck_detail_empty_title">아직 단어가 없어요</string>
+    <string name="deck_detail_empty_body">‘단어 추가’로 직접 입력하거나 CSV 파일을 가져와 보세요.</string>
+    <string name="word_memorized_badge">외움</string>
+    <string name="word_not_memorized_badge">복습 필요</string>
+    <string name="word_memorized_toggle">암기 여부 바꾸기</string>
+    <string name="word_menu_edit">수정</string>
+    <string name="word_menu_delete">삭제</string>
+    <string name="word_delete_confirm_title">단어를 삭제할까요?</string>
+    <string name="word_delete_confirm_body">‘%1$s’을(를) 이 단어장에서 지웁니다.</string>
+
+    <!-- 단어 입력 -->
+    <string name="word_editor_add_title">단어 추가</string>
+    <string name="word_editor_edit_title">단어 수정</string>
+    <string name="word_editor_term">영단어</string>
+    <string name="word_editor_term_placeholder">예: vocabulary</string>
+    <string name="word_editor_meaning">뜻</string>
+    <string name="word_editor_meaning_placeholder">예: 어휘, 단어</string>
+    <string name="word_editor_example">예문 (선택)</string>
+    <string name="word_editor_memo">메모 (선택)</string>
+    <string name="word_editor_required">영단어와 뜻을 모두 입력해 주세요</string>
+
+    <!-- 플래시카드 -->
+    <string name="flashcard_title">플래시카드</string>
+    <string name="flashcard_scope_all">전체 단어</string>
+    <string name="flashcard_hint_show">카드를 탭하면 뜻이 보여요</string>
+    <string name="flashcard_hint_hide">카드를 탭하면 다시 가려요</string>
+    <string name="flashcard_pronounce">발음 듣기</string>
+    <string name="flashcard_need_review">다시 볼래요</string>
+    <string name="flashcard_memorized">외웠어요</string>
+    <string name="flashcard_progress">%1$d / %2$d</string>
+
+    <!-- 퀴즈 -->
+    <string name="quiz_title">4지선다 퀴즈</string>
+    <string name="quiz_prompt">뜻을 고르세요</string>
+    <string name="quiz_progress">%1$d / %2$d</string>
+    <string name="quiz_correct">정답이에요!</string>
+    <string name="quiz_wrong">아쉬워요. 정답은 ‘%1$s’</string>
+    <string name="quiz_next">다음 문제</string>
+    <string name="quiz_see_result">결과 보기</string>
+    <string name="quiz_result_title">퀴즈 결과</string>
+    <string name="quiz_result_score">%1$d / %2$d</string>
+    <string name="quiz_result_accuracy">정확도 %1$d%%</string>
+    <string name="quiz_result_perfect">완벽해요! 모든 단어를 외웠네요.</string>
+    <string name="quiz_result_good">좋아요! 조금만 더 복습해 볼까요?</string>
+    <string name="quiz_result_retry_hint">틀린 단어는 플래시카드로 다시 보고, ‘다시 볼래요’로 표시해 두세요.</string>
+    <string name="quiz_retry">다시 풀기</string>
+    <string name="quiz_not_enough_title">단어가 조금 더 필요해요</string>
+    <string name="quiz_not_enough_body">4지선다 보기를 만들려면 단어가 4개 이상 있어야 해요. 지금은 %1$d개예요.</string>
+    <string name="quiz_add_words">단어 추가하기</string>
+
+    <!-- CSV -->
+    <string name="csv_imported">단어 %1$d개를 가져왔어요</string>
+    <string name="csv_imported_with_skipped">단어 %1$d개를 가져오고 %2$d개는 건너뛰었어요</string>
+    <string name="csv_import_failed">CSV 파일을 읽지 못했어요</string>
+    <string name="csv_exported">CSV 파일로 내보냈어요</string>
+    <string name="csv_export_failed">CSV 파일을 쓰지 못했어요</string>
+    <string name="csv_export_file_name">%1$s.csv</string>
+
+    <!-- 알림 -->
+    <string name="notice_deck_created">‘%1$s’ 단어장을 만들었어요</string>
+    <string name="notice_deck_renamed">‘%1$s’(으)로 이름을 바꿨어요</string>
+    <string name="notice_deck_deleted">단어장을 삭제했어요</string>
+    <string name="notice_word_saved">‘%1$s’을(를) 저장했어요</string>
+    <string name="notice_duplicate_word">‘%1$s’은(는) 이미 이 단어장에 있어요</string>
+    <string name="notice_invalid_word">영단어와 뜻을 모두 입력해 주세요</string>
+    <string name="notice_deck_empty">공부할 단어가 없어요. 단어를 먼저 추가해 주세요</string>
+    <string name="notice_flashcard_finished">플래시카드를 끝까지 봤어요</string>
+    <string name="tts_unavailable">이 기기에서 영어 발음을 재생할 수 없어요</string>
+</resources>

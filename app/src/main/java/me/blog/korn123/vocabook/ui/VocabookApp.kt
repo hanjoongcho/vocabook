@@ -1,0 +1,1802 @@
+package me.blog.korn123.vocabook.ui
+
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.blog.korn123.vocabook.R
+import me.blog.korn123.vocabook.model.DeckSummary
+import me.blog.korn123.vocabook.model.FlashcardSession
+import me.blog.korn123.vocabook.model.Notice
+import me.blog.korn123.vocabook.model.QuizSession
+import me.blog.korn123.vocabook.model.QuizState
+import me.blog.korn123.vocabook.model.Screen
+import me.blog.korn123.vocabook.model.VocabookUiState
+import me.blog.korn123.vocabook.model.Word
+import me.blog.korn123.vocabook.ui.theme.CorrectContainer
+import me.blog.korn123.vocabook.ui.theme.CorrectGreen
+import me.blog.korn123.vocabook.ui.theme.WrongContainer
+import me.blog.korn123.vocabook.ui.theme.WrongRed
+import java.util.Locale
+
+@Composable
+fun VocabookApp(
+    state: VocabookUiState,
+    onGoHome: () -> Unit,
+    onGoBack: () -> Unit,
+    onOpenDeck: (Long) -> Unit,
+    onCreateDeck: (String) -> Unit,
+    onRenameDeck: (Long, String) -> Unit,
+    onDeleteDeck: (Long) -> Unit,
+    onSaveWord: (Long, Long?, String, String, String, String) -> Unit,
+    onDeleteWord: (Long) -> Unit,
+    onToggleMemorized: (Word) -> Unit,
+    onStartFlashcard: (Long?) -> Unit,
+    onFlipCard: () -> Unit,
+    onMarkFlashcard: (Boolean) -> Unit,
+    onStartQuiz: (Long?) -> Unit,
+    onSelectQuizChoice: (Int) -> Unit,
+    onAdvanceQuiz: () -> Unit,
+    onRetryQuiz: () -> Unit,
+    onImportCsv: (Long, String) -> Unit,
+    onBuildCsv: suspend (Long?) -> String,
+    onNotifyExported: () -> Unit,
+    onNotifyExportFailed: () -> Unit,
+    onNotifyImportFailed: () -> Unit,
+    onConsumeNotice: () -> Unit,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val notice = state.notice
+    val noticeMessage = notice?.let { noticeText(it) }
+
+    LaunchedEffect(notice) {
+        if (noticeMessage != null) {
+            snackbarHostState.showSnackbar(noticeMessage)
+            onConsumeNotice()
+        }
+    }
+
+    BackHandler(enabled = state.screen != Screen.Home) { onGoBack() }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+        ) {
+            when (val screen = state.screen) {
+                Screen.Home ->
+                    HomeScreen(
+                        state = state,
+                        onOpenDeck = onOpenDeck,
+                        onCreateDeck = onCreateDeck,
+                        onRenameDeck = onRenameDeck,
+                        onDeleteDeck = onDeleteDeck,
+                        onStartFlashcard = onStartFlashcard,
+                        onStartQuiz = onStartQuiz,
+                    )
+
+                is Screen.DeckDetail -> {
+                    if (state.summaryOf(screen.deckId) == null) {
+                        MissingDeckScreen(onGoHome = onGoHome)
+                    } else {
+                        DeckDetailScreen(
+                            state = state,
+                            deckId = screen.deckId,
+                            onBack = onGoBack,
+                            onRenameDeck = onRenameDeck,
+                            onDeleteDeck = onDeleteDeck,
+                            onSaveWord = onSaveWord,
+                            onDeleteWord = onDeleteWord,
+                            onToggleMemorized = onToggleMemorized,
+                            onStartFlashcard = onStartFlashcard,
+                            onStartQuiz = onStartQuiz,
+                            onImportCsv = onImportCsv,
+                            onBuildCsv = onBuildCsv,
+                            onNotifyExported = onNotifyExported,
+                            onNotifyExportFailed = onNotifyExportFailed,
+                            onNotifyImportFailed = onNotifyImportFailed,
+                        )
+                    }
+                }
+
+                is Screen.Flashcard -> {
+                    val session = state.flashcard
+                    if (session == null) {
+                        MissingDeckScreen(onGoHome = onGoHome)
+                    } else {
+                        FlashcardScreen(
+                            session = session,
+                            onBack = onGoBack,
+                            onFlip = onFlipCard,
+                            onMark = onMarkFlashcard,
+                        )
+                    }
+                }
+
+                is Screen.Quiz ->
+                    QuizScreen(
+                        state = state,
+                        quiz = state.quiz,
+                        onBack = onGoBack,
+                        onGoHome = onGoHome,
+                        onOpenDeck = onOpenDeck,
+                        onSelectChoice = onSelectQuizChoice,
+                        onAdvance = onAdvanceQuiz,
+                        onRetry = onRetryQuiz,
+                        onStartQuiz = onStartQuiz,
+                    )
+            }
+        }
+    }
+}
+
+@Composable
+private fun noticeText(notice: Notice): String =
+    when (notice) {
+        is Notice.DeckCreated -> stringResource(R.string.notice_deck_created, notice.name)
+        is Notice.DeckRenamed -> stringResource(R.string.notice_deck_renamed, notice.name)
+        Notice.DeckDeleted -> stringResource(R.string.notice_deck_deleted)
+        is Notice.WordSaved -> stringResource(R.string.notice_word_saved, notice.term)
+        is Notice.DuplicateWord -> stringResource(R.string.notice_duplicate_word, notice.term)
+        Notice.InvalidWord -> stringResource(R.string.notice_invalid_word)
+        is Notice.Imported ->
+            if (notice.skipped > 0) {
+                stringResource(R.string.csv_imported_with_skipped, notice.imported, notice.skipped)
+            } else {
+                stringResource(R.string.csv_imported, notice.imported)
+            }
+        Notice.ImportFailed -> stringResource(R.string.csv_import_failed)
+        Notice.Exported -> stringResource(R.string.csv_exported)
+        Notice.ExportFailed -> stringResource(R.string.csv_export_failed)
+        Notice.DeckIsEmpty -> stringResource(R.string.notice_deck_empty)
+        Notice.FlashcardFinished -> stringResource(R.string.notice_flashcard_finished)
+    }
+
+// ------------------------------------------------------------------ 공통 조각
+
+@Composable
+private fun ScreenHeader(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = if (onBack == null) 20.dp else 4.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back),
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        actions()
+    }
+}
+
+@Composable
+private fun MissingDeckScreen(onGoHome: () -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.home_deck_empty_title),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onGoHome) { Text(stringResource(R.string.action_home)) }
+    }
+}
+
+// -------------------------------------------------------------------- 홈 화면
+
+@Composable
+private fun HomeScreen(
+    state: VocabookUiState,
+    onOpenDeck: (Long) -> Unit,
+    onCreateDeck: (String) -> Unit,
+    onRenameDeck: (Long, String) -> Unit,
+    onDeleteDeck: (Long) -> Unit,
+    onStartFlashcard: (Long?) -> Unit,
+    onStartQuiz: (Long?) -> Unit,
+) {
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var renamingDeck by remember { mutableStateOf<DeckSummary?>(null) }
+    var deletingDeck by remember { mutableStateOf<DeckSummary?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.home_tagline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (state.isLoading) {
+            item {
+                Text(
+                    text = stringResource(R.string.home_loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            item {
+                SummaryCard(
+                    totalWords = state.totalWordCount,
+                    memorizedWords = state.memorizedCount,
+                    progress = state.allProgressFraction,
+                )
+            }
+
+            if (state.totalWordCount > 0) {
+                item {
+                    Text(
+                        text = stringResource(R.string.home_study_all_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                item {
+                    Text(
+                        text = stringResource(R.string.home_study_all_body, state.totalWordCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StudyCard(
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Filled.Style, contentDescription = null) },
+                            label = stringResource(R.string.home_flashcard),
+                            onClick = { onStartFlashcard(null) },
+                        )
+                        StudyCard(
+                            modifier = Modifier.weight(1f),
+                            icon = { Icon(Icons.Filled.Quiz, contentDescription = null) },
+                            label = stringResource(R.string.home_quiz),
+                            onClick = { onStartQuiz(null) },
+                        )
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.home_decks_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilledTonalButton(onClick = { showCreateDialog = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.home_deck_add))
+                    }
+                }
+            }
+
+            if (state.decks.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = stringResource(R.string.home_deck_empty_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.home_deck_empty_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                items(state.decks, key = { it.deck.id }) { summary ->
+                    DeckCard(
+                        summary = summary,
+                        onOpen = { onOpenDeck(summary.deck.id) },
+                        onRename = { renamingDeck = summary },
+                        onDelete = { deletingDeck = summary },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        TextInputDialog(
+            title = stringResource(R.string.deck_create_title),
+            label = stringResource(R.string.deck_create_label),
+            placeholder = stringResource(R.string.deck_create_placeholder),
+            confirmLabel = stringResource(R.string.action_add),
+            onConfirm = { name ->
+                onCreateDeck(name)
+                showCreateDialog = false
+            },
+            onDismiss = { showCreateDialog = false },
+        )
+    }
+
+    renamingDeck?.let { summary ->
+        TextInputDialog(
+            title = stringResource(R.string.deck_rename_title),
+            label = stringResource(R.string.deck_create_label),
+            placeholder = stringResource(R.string.deck_create_placeholder),
+            initialValue = summary.deck.name,
+            confirmLabel = stringResource(R.string.action_save),
+            onConfirm = { name ->
+                onRenameDeck(summary.deck.id, name)
+                renamingDeck = null
+            },
+            onDismiss = { renamingDeck = null },
+        )
+    }
+
+    deletingDeck?.let { summary ->
+        ConfirmDialog(
+            title = stringResource(R.string.home_deck_delete_confirm_title),
+            body =
+                stringResource(
+                    R.string.home_deck_delete_confirm_body,
+                    summary.deck.name,
+                    summary.wordCount,
+                ),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                onDeleteDeck(summary.deck.id)
+                deletingDeck = null
+            },
+            onDismiss = { deletingDeck = null },
+        )
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    totalWords: Int,
+    memorizedWords: Int,
+    progress: Float,
+) {
+    val percent = (progress * 100).toInt()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.home_summary_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = stringResource(R.string.home_total_words, totalWords),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.home_progress_percent, percent),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surface,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.home_memorized_words, memorizedWords),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeckCard(
+    summary: DeckSummary,
+    onOpen: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onOpen,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = summary.deck.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text =
+                        stringResource(R.string.home_deck_word_count, summary.wordCount) +
+                            " · " +
+                            stringResource(R.string.home_deck_memorized_count, summary.memorizedCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (summary.wordCount > 0) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { summary.progressFraction },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(4.dp),
+                    )
+                }
+            }
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_deck_menu_rename)) },
+                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onRename()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.home_deck_menu_delete)) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onDelete()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyCard(
+    modifier: Modifier,
+    icon: @Composable () -> Unit,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = modifier,
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                icon()
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 단어장 상세
+
+@Composable
+private fun DeckDetailScreen(
+    state: VocabookUiState,
+    deckId: Long,
+    onBack: () -> Unit,
+    onRenameDeck: (Long, String) -> Unit,
+    onDeleteDeck: (Long) -> Unit,
+    onSaveWord: (Long, Long?, String, String, String, String) -> Unit,
+    onDeleteWord: (Long) -> Unit,
+    onToggleMemorized: (Word) -> Unit,
+    onStartFlashcard: (Long?) -> Unit,
+    onStartQuiz: (Long?) -> Unit,
+    onImportCsv: (Long, String) -> Unit,
+    onBuildCsv: suspend (Long?) -> String,
+    onNotifyExported: () -> Unit,
+    onNotifyExportFailed: () -> Unit,
+    onNotifyImportFailed: () -> Unit,
+) {
+    val summary = state.summaryOf(deckId) ?: DeckSummary(
+        deck = me.blog.korn123.vocabook.model.Deck(id = deckId, name = "", createdAt = 0L),
+        wordCount = 0,
+        memorizedCount = 0,
+    )
+    val words = state.wordsOf(deckId)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var editorWord by remember { mutableStateOf<Word?>(null) }
+    var showEditor by remember { mutableStateOf(false) }
+    var deletingWord by remember { mutableStateOf<Word?>(null) }
+    var pendingCsv by remember { mutableStateOf<String?>(null) }
+
+    val exportFileName =
+        remember(summary.deck.name) {
+            val safe = summary.deck.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "vocabook" }
+            context.getString(R.string.csv_export_file_name, safe)
+        }
+
+    val createDocumentLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+            val csv = pendingCsv
+            pendingCsv = null
+            if (uri == null) {
+                return@rememberLauncherForActivityResult
+            }
+            if (csv == null) {
+                onNotifyExportFailed()
+                return@rememberLauncherForActivityResult
+            }
+            val ok =
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(csv.toByteArray(Charsets.UTF_8))
+                    } ?: error("no output stream")
+                }.isSuccess
+            if (ok) onNotifyExported() else onNotifyExportFailed()
+        }
+
+    val openDocumentLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) {
+                return@rememberLauncherForActivityResult
+            }
+            scope.launch {
+                val text =
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openInputStream(uri)?.use { stream ->
+                                stream.readBytes().toString(Charsets.UTF_8)
+                            }
+                        }.getOrNull()
+                    }
+                if (text == null) onNotifyImportFailed() else onImportCsv(deckId, text)
+            }
+        }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenHeader(
+                title = summary.deck.name,
+                subtitle =
+                    stringResource(R.string.deck_detail_words, summary.wordCount) +
+                        " · " +
+                        stringResource(R.string.deck_detail_memorized, summary.memorizedCount),
+                onBack = onBack,
+            ) {
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.home_deck_menu_rename)) },
+                            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                showRenameDialog = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.home_deck_menu_delete)) },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                showDeleteDialog = true
+                            },
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { onStartFlashcard(deckId) },
+                            modifier = Modifier.weight(1f),
+                            enabled = words.isNotEmpty(),
+                        ) {
+                            Icon(Icons.Filled.Style, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.home_flashcard))
+                        }
+                        Button(
+                            onClick = { onStartQuiz(deckId) },
+                            modifier = Modifier.weight(1f),
+                            enabled = words.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                                contentColor = MaterialTheme.colorScheme.onSecondary,
+                            ),
+                        ) {
+                            Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.home_quiz))
+                        }
+                    }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                openDocumentLauncher.launch(
+                                    arrayOf(
+                                        "text/csv",
+                                        "text/comma-separated-values",
+                                        "text/plain",
+                                        "application/csv",
+                                        "application/vnd.ms-excel",
+                                        "application/octet-stream",
+                                    ),
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.deck_detail_import_csv))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    val csv = runCatching { onBuildCsv(deckId) }.getOrNull()
+                                    if (csv == null) {
+                                        onNotifyExportFailed()
+                                    } else {
+                                        pendingCsv = csv
+                                        createDocumentLauncher.launch(exportFileName)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.deck_detail_export_csv))
+                        }
+                    }
+                }
+
+                if (words.isEmpty()) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp)) {
+                                Text(
+                                    text = stringResource(R.string.deck_detail_empty_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.deck_detail_empty_body),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(words, key = { it.id }) { word ->
+                        WordRow(
+                            word = word,
+                            onEdit = {
+                                editorWord = word
+                                showEditor = true
+                            },
+                            onDelete = { deletingWord = word },
+                            onToggleMemorized = { onToggleMemorized(word) },
+                        )
+                    }
+                }
+            }
+        }
+
+        Button(
+            onClick = {
+                editorWord = null
+                showEditor = true
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(20.dp),
+            shape = RoundedCornerShape(18.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.deck_detail_add_word))
+        }
+    }
+
+    if (showEditor) {
+        WordEditorDialog(
+            word = editorWord,
+            onSave = { term, meaning, example, memo ->
+                onSaveWord(deckId, editorWord?.id, term, meaning, example, memo)
+                showEditor = false
+                editorWord = null
+            },
+            onDismiss = {
+                showEditor = false
+                editorWord = null
+            },
+        )
+    }
+
+    deletingWord?.let { word ->
+        ConfirmDialog(
+            title = stringResource(R.string.word_delete_confirm_title),
+            body = stringResource(R.string.word_delete_confirm_body, word.term),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                onDeleteWord(word.id)
+                deletingWord = null
+            },
+            onDismiss = { deletingWord = null },
+        )
+    }
+
+    if (showRenameDialog) {
+        TextInputDialog(
+            title = stringResource(R.string.deck_rename_title),
+            label = stringResource(R.string.deck_create_label),
+            placeholder = stringResource(R.string.deck_create_placeholder),
+            initialValue = summary.deck.name,
+            confirmLabel = stringResource(R.string.action_save),
+            onConfirm = { name ->
+                onRenameDeck(deckId, name)
+                showRenameDialog = false
+            },
+            onDismiss = { showRenameDialog = false },
+        )
+    }
+
+    if (showDeleteDialog) {
+        ConfirmDialog(
+            title = stringResource(R.string.home_deck_delete_confirm_title),
+            body =
+                stringResource(
+                    R.string.home_deck_delete_confirm_body,
+                    summary.deck.name,
+                    summary.wordCount,
+                ),
+            confirmLabel = stringResource(R.string.action_delete),
+            onConfirm = {
+                onDeleteDeck(deckId)
+                showDeleteDialog = false
+            },
+            onDismiss = { showDeleteDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun WordRow(
+    word: Word,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onToggleMemorized: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onEdit,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = word.term,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    MemorizedBadge(isMemorized = word.isMemorized)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = word.meaning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (word.example.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = word.example,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (word.memo.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = word.memo,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = onToggleMemorized) {
+                    Icon(
+                        imageVector = if (word.isMemorized) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+                        contentDescription = stringResource(R.string.word_memorized_toggle),
+                        tint =
+                            if (word.isMemorized) {
+                                CorrectGreen
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.word_menu_edit)) },
+                            leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.word_menu_delete)) },
+                            leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemorizedBadge(isMemorized: Boolean) {
+    val container = if (isMemorized) CorrectContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (isMemorized) CorrectGreen else MaterialTheme.colorScheme.onSecondaryContainer
+    Box(
+        modifier =
+            Modifier
+                .background(container, RoundedCornerShape(50))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            text =
+                stringResource(
+                    if (isMemorized) R.string.word_memorized_badge else R.string.word_not_memorized_badge,
+                ),
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+// ------------------------------------------------------------------ 플래시카드
+
+@Composable
+private fun FlashcardScreen(
+    session: FlashcardSession,
+    onBack: () -> Unit,
+    onFlip: () -> Unit,
+    onMark: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val engineHolder = remember { mutableStateOf<TextToSpeech?>(null) }
+    var engineReady by remember { mutableStateOf(false) }
+
+    DisposableEffect(context) {
+        val engine =
+            TextToSpeech(context.applicationContext) { status ->
+                engineReady = status == TextToSpeech.SUCCESS
+                if (engineReady) {
+                    engineHolder.value?.language = Locale.US
+                }
+            }
+        engineHolder.value = engine
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+            engineHolder.value = null
+        }
+    }
+
+    val speak: (String) -> Unit = { text ->
+        val engine = engineHolder.value
+        if (engine != null && engineReady) {
+            engine.language = Locale.US
+            engine.setSpeechRate(0.9f)
+            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vocabook-term")
+        } else {
+            Toast.makeText(context, context.getString(R.string.tts_unavailable), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val word = session.current
+    val rotation by animateFloatAsState(
+        targetValue = if (session.showBack) 180f else 0f,
+        animationSpec = tween(durationMillis = 420),
+        label = "flashcard-flip",
+    )
+    val density = LocalDensity.current.density
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = session.deckName ?: stringResource(R.string.flashcard_scope_all),
+            subtitle = stringResource(R.string.flashcard_progress, session.index + 1, session.words.size),
+            onBack = onBack,
+        )
+        LinearProgressIndicator(
+            progress = { (session.index + 1).toFloat() / session.words.size },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .height(6.dp),
+            color = MaterialTheme.colorScheme.primary,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Card(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .graphicsLayer {
+                            rotationY = rotation
+                            cameraDistance = 12f * density
+                        },
+                onClick = onFlip,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(24.dp),
+            ) {
+                Box(modifier = Modifier.fillMaxSize().padding(24.dp)) {
+                    if (rotation <= 90f) {
+                        FlashcardFront(
+                            word = word,
+                            onSpeak = { speak(word.term) },
+                            hint = stringResource(R.string.flashcard_hint_show),
+                        )
+                    } else {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { rotationY = 180f },
+                        ) {
+                            FlashcardBack(word = word)
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = stringResource(if (session.showBack) R.string.flashcard_hint_hide else R.string.flashcard_hint_show),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = { onMark(false) },
+                    modifier = Modifier.weight(1f).height(52.dp),
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.flashcard_need_review))
+                }
+                Button(
+                    onClick = { onMark(true) },
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = CorrectGreen),
+                ) {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.flashcard_memorized))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlashcardFront(
+    word: Word,
+    onSpeak: () -> Unit,
+    hint: String,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = word.term,
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        FilledTonalButton(onClick = onSpeak) {
+            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = stringResource(R.string.flashcard_pronounce))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.flashcard_pronounce))
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun FlashcardBack(word: Word) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+    ) {
+        Text(
+            text = word.term,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = word.meaning,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+        if (word.example.isNotBlank()) {
+            Spacer(modifier = Modifier.height(20.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.label_example),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = word.example,
+                style = MaterialTheme.typography.bodyLarge,
+                fontStyle = FontStyle.Italic,
+            )
+        }
+        if (word.memo.isNotBlank()) {
+            Spacer(modifier = Modifier.height(20.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.label_memo),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = word.memo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------- 퀴즈
+
+@Composable
+private fun QuizScreen(
+    state: VocabookUiState,
+    quiz: QuizState,
+    onBack: () -> Unit,
+    onGoHome: () -> Unit,
+    onOpenDeck: (Long) -> Unit,
+    onSelectChoice: (Int) -> Unit,
+    onAdvance: () -> Unit,
+    onRetry: () -> Unit,
+    onStartQuiz: (Long?) -> Unit,
+) {
+    val deckId = (state.screen as? Screen.Quiz)?.deckId
+    when (quiz) {
+        is QuizState.InProgress -> QuizPlayScreen(session = quiz.session, onBack = onBack, onSelectChoice = onSelectChoice, onAdvance = onAdvance)
+        is QuizState.Finished ->
+            QuizResultScreen(
+                session = quiz.session,
+                onRetry = onRetry,
+                onGoHome = onGoHome,
+            )
+        is QuizState.NotEnoughWords ->
+            QuizNotEnoughScreen(
+                available = quiz.available,
+                onBack = onBack,
+                onGoHome = onGoHome,
+                onAddWords = {
+                    if (deckId != null) {
+                        onOpenDeck(deckId)
+                    } else {
+                        onGoHome()
+                    }
+                },
+            )
+        QuizState.Idle -> {
+            LaunchedEffect(deckId) { onStartQuiz(deckId) }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.home_loading),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizPlayScreen(
+    session: QuizSession,
+    onBack: () -> Unit,
+    onSelectChoice: (Int) -> Unit,
+    onAdvance: () -> Unit,
+) {
+    val question = session.current
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = session.deckName ?: stringResource(R.string.flashcard_scope_all),
+            subtitle = stringResource(R.string.quiz_progress, session.index + 1, session.total),
+            onBack = onBack,
+        )
+        LinearProgressIndicator(
+            progress = { (session.index + 1).toFloat() / session.total },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .height(6.dp),
+            color = MaterialTheme.colorScheme.secondary,
+        )
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 28.dp, horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.quiz_prompt),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = question.term,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            question.choices.forEachIndexed { index, choice ->
+                val isCorrectChoice = index == question.correctIndex
+                val isSelected = index == session.selectedIndex
+                val containerColor =
+                    when {
+                        !session.isAnswered -> MaterialTheme.colorScheme.surface
+                        isCorrectChoice -> CorrectContainer
+                        isSelected -> WrongContainer
+                        else -> MaterialTheme.colorScheme.surface
+                    }
+                val borderColor =
+                    when {
+                        !session.isAnswered -> MaterialTheme.colorScheme.outlineVariant
+                        isCorrectChoice -> CorrectGreen
+                        isSelected -> WrongRed
+                        else -> MaterialTheme.colorScheme.outlineVariant
+                    }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { if (!session.isAnswered) onSelectChoice(index) },
+                    colors = CardDefaults.cardColors(containerColor = containerColor),
+                    border = BorderStroke(1.dp, borderColor),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = choice,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (session.isAnswered && isCorrectChoice) {
+                            Icon(Icons.Filled.Check, contentDescription = null, tint = CorrectGreen)
+                        } else if (session.isAnswered && isSelected) {
+                            Icon(Icons.Filled.Close, contentDescription = null, tint = WrongRed)
+                        }
+                    }
+                }
+            }
+
+            if (session.isAnswered) {
+                val correct = session.selectedIndex == question.correctIndex
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (correct) CorrectContainer else WrongContainer,
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Text(
+                        text =
+                            if (correct) {
+                                stringResource(R.string.quiz_correct)
+                            } else {
+                                stringResource(R.string.quiz_wrong, question.choices[question.correctIndex])
+                            },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (correct) CorrectGreen else WrongRed,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+
+                Button(
+                    onClick = onAdvance,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors =
+                        ButtonDefaults.buttonColors(
+                            containerColor = if (correct) CorrectGreen else MaterialTheme.colorScheme.primary,
+                        ),
+                ) {
+                    Text(
+                        stringResource(
+                            if (session.isLast) R.string.quiz_see_result else R.string.quiz_next,
+                        ),
+                    )
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuizResultScreen(
+    session: QuizSession,
+    onRetry: () -> Unit,
+    onGoHome: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.quiz_result_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.quiz_result_score, session.correctCount, session.total),
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.quiz_result_accuracy, session.accuracyPercent),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text =
+                        stringResource(
+                            if (session.correctCount == session.total) {
+                                R.string.quiz_result_perfect
+                            } else {
+                                R.string.quiz_result_good
+                            },
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        if (session.correctCount < session.total) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.quiz_result_retry_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.quiz_retry))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onGoHome,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.action_home))
+        }
+    }
+}
+
+@Composable
+private fun QuizNotEnoughScreen(
+    available: Int,
+    onBack: () -> Unit,
+    onGoHome: () -> Unit,
+    onAddWords: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = stringResource(R.string.quiz_title),
+            onBack = onBack,
+        )
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Quiz,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp),
+                tint = MaterialTheme.colorScheme.secondary,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.quiz_not_enough_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.quiz_not_enough_body, available),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Button(
+                onClick = onAddWords,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.quiz_add_words))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onGoHome,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Text(stringResource(R.string.action_home))
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------------- 다이얼로그
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TextInputDialog(
+    title: String,
+    label: String,
+    placeholder: String,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    initialValue: String = "",
+) {
+    var value by remember { mutableStateOf(initialValue) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it },
+                label = { Text(label) },
+                placeholder = { Text(placeholder) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(value) },
+                enabled = value.isNotBlank(),
+            ) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(body) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(confirmLabel, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun WordEditorDialog(
+    word: Word?,
+    onSave: (String, String, String, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var term by remember { mutableStateOf(word?.term.orEmpty()) }
+    var meaning by remember { mutableStateOf(word?.meaning.orEmpty()) }
+    var example by remember { mutableStateOf(word?.example.orEmpty()) }
+    var memo by remember { mutableStateOf(word?.memo.orEmpty()) }
+    val isValid = term.isNotBlank() && meaning.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (word == null) R.string.word_editor_add_title else R.string.word_editor_edit_title,
+                ),
+            )
+        },
+        text = {
+            Column(
+                modifier =
+                    Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = term,
+                    onValueChange = { term = it },
+                    label = { Text(stringResource(R.string.word_editor_term)) },
+                    placeholder = { Text(stringResource(R.string.word_editor_term_placeholder)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = meaning,
+                    onValueChange = { meaning = it },
+                    label = { Text(stringResource(R.string.word_editor_meaning)) },
+                    placeholder = { Text(stringResource(R.string.word_editor_meaning_placeholder)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = example,
+                    onValueChange = { example = it },
+                    label = { Text(stringResource(R.string.word_editor_example)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = memo,
+                    onValueChange = { memo = it },
+                    label = { Text(stringResource(R.string.word_editor_memo)) },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (!isValid && (term.isNotEmpty() || meaning.isNotEmpty())) {
+                    Text(
+                        text = stringResource(R.string.word_editor_required),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(term, meaning, example, memo) },
+                enabled = isValid,
+            ) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
