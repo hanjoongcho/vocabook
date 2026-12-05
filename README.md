@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 
-내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 퀴즈로 외운 정도를 확인합니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
+내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있습니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
 
 현재 버전은 첫 MVP인 **v0.0.1**입니다.
 
@@ -52,6 +52,17 @@
 - 마지막 문제를 풀면 정답 수·정확도·격려 문구가 나오고 `다시 풀기`로 새 판을 시작합니다.
 - 단어가 4개보다 적으면 퀴즈를 만들 수 없다고 안내하고 단어 추가로 이어 줍니다.
 
+### 오답 노트 · 집중 복습
+
+- 4지선다 퀴즈에서 틀린 단어가 오답 노트에 쌓입니다. 같은 단어를 또 틀리면 행은 하나로 두고 `누적 N회 오답`만 올라갑니다.
+- 플래시카드에서 `다시 볼래요`를 누른 단어도 오답 노트에 함께 모입니다.
+- 홈과 단어장 상세의 **오답 노트** 카드에서 복습 대기 중인 오답 수(`오답 12개`)를 보고 바로 들어갑니다. 오답이 없으면 `복습할 오답이 없어요`로 표시합니다.
+- 오답 노트는 누적 오답이 많은 순서로 단어·뜻·누적 횟수·마지막 오답 날짜·마지막에 고른 보기를 보여 줍니다.
+- 항목마다 **복습 완료**로 해제할 수 있고, 확인 다이얼로그를 거쳐 **전체 비우기**도 할 수 있습니다. 해제해도 누적 횟수 이력은 남습니다.
+- **집중 복습**은 복습 대기 중인 오답에서 중복 없이 최대 10문제를 냅니다. 보기는 전체 단어에서 채우고, 맞히면 그 단어를 오답 노트에서 해제하며 틀리면 누적 횟수가 올라갑니다.
+- 끝나면 `오답 복습 결과`로 정답 수·정확도를 보여 주고, 오답 노트로 돌아가거나 다시 복습할 수 있습니다.
+- 전체 단어가 4개보다 적으면 보기를 만들 수 없다고 안내합니다.
+
 ## 다운로드 · 설치
 
 - 아직 GitHub Release가 없습니다. 서명 APK는 `v*` 태그를 푸시하면 GitHub Actions(`Release APK`)가 빌드해 Release에 첨부합니다.
@@ -72,8 +83,8 @@
 | 아키텍처 | MVVM — `AndroidViewModel` + `StateFlow<VocabookUiState>` 단방향 상태 관리, 단일 모듈 `:app` |
 | 빌드 | Android Gradle Plugin 9.4.1, Gradle 9.6.0, JDK 17 |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 |
-| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words` 테이블, DB 버전 1) |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — 모두 `app/src/test`(JVM) |
+| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers` 테이블, DB 버전 2) |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 41개(CSV·퀴즈·오답 규칙·Room DAO·마이그레이션), 모두 `app/src/test` |
 | 라이선스 | GPL-3.0 |
 
 ```bash
@@ -91,7 +102,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 ├── VocabookApplication.kt   # 수동 DI 진입점 (Room DB → Repository)
 ├── MainActivity.kt          # Compose 진입점, ViewModel 연결
 ├── model/                   # 순수 Kotlin 모델·상태 (Deck, Word, Screen, 퀴즈 세션, UiState)
-├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine) — Android 의존 없음
+├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, WrongAnswerRules) — Android 의존 없음
 ├── data/                    # VocabookRepository + Room DAO·Entity·Database
 └── ui/                      # Compose 화면, VocabookViewModel, 테마
 ```
@@ -102,7 +113,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행합니다.
 
-1. 오답 노트 및 집중 복습 모드
+1. ~~오답 노트 및 집중 복습 모드~~ — 구현 완료
 2. 스펠링 직접 입력 퀴즈 모드
 3. 복습 주기(SRS) / 오늘의 복습
 4. 학습 통계 대시보드
