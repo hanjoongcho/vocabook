@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 아이콘 원본(downloads/vocabook-icon-2.png) 모서리에서 추출한 배경색 -->
+    <color name="ic_launcher_background">#FBFAF8</color>
+</resources>
