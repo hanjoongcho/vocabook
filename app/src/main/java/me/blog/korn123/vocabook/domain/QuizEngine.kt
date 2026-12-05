@@ -27,28 +27,46 @@ object QuizEngine {
 
     /**
      * [words]에서 중복 단어·중복 뜻을 정리한 뒤 최대 [maxQuestions]문제를 만듭니다.
-     * 같은 `random` 시드를 주면 항상 같은 결과가 나옵니다.
+     * 보기는 [words] 안에서 채웁니다. 같은 `random` 시드를 주면 항상 같은 결과가 나옵니다.
      */
     fun buildQuiz(
         words: List<Word>,
         maxQuestions: Int = MAX_QUESTIONS,
         random: Random = Random.Default,
+    ): BuildResult = buildQuiz(words, choicePool = words, maxQuestions = maxQuestions, random = random)
+
+    /**
+     * 문제로 낼 단어와 보기를 채울 단어 풀을 따로 받습니다.
+     * 오답 노트의 집중 복습처럼 문제는 오답 단어에서만 내되 보기는 전체 단어에서 채울 때 씁니다.
+     */
+    fun buildQuiz(
+        questionWords: List<Word>,
+        choicePool: List<Word>,
+        maxQuestions: Int = MAX_QUESTIONS,
+        random: Random = Random.Default,
     ): BuildResult {
         val uniqueWords =
-            words
+            questionWords
+                .filter { it.term.isNotBlank() && it.meaning.isNotBlank() }
+                .distinctBy { it.term.trim().lowercase() }
+        val pool =
+            choicePool
                 .filter { it.term.isNotBlank() && it.meaning.isNotBlank() }
                 .distinctBy { it.term.trim().lowercase() }
 
-        if (uniqueWords.size < MIN_WORDS) {
-            return BuildResult.NotEnoughWords(available = uniqueWords.size)
+        if (pool.size < MIN_WORDS) {
+            return BuildResult.NotEnoughWords(available = pool.size)
+        }
+        if (uniqueWords.isEmpty()) {
+            return BuildResult.NotEnoughWords(available = pool.size)
         }
 
-        val questionWords = uniqueWords.shuffled(random).take(maxQuestions.coerceAtLeast(1))
+        val questionWordsInOrder = uniqueWords.shuffled(random).take(maxQuestions.coerceAtLeast(1))
         val questions =
-            questionWords.mapNotNull { word ->
+            questionWordsInOrder.mapNotNull { word ->
                 val answer = word.meaning.trim()
                 val distractors =
-                    uniqueWords
+                    pool
                         .asSequence()
                         .filter { it.id != word.id }
                         .map { it.meaning.trim() }
@@ -72,7 +90,7 @@ object QuizEngine {
             }
 
         return if (questions.isEmpty()) {
-            BuildResult.NotEnoughWords(available = uniqueWords.size)
+            BuildResult.NotEnoughWords(available = pool.size)
         } else {
             BuildResult.Ready(questions)
         }

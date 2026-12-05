@@ -4,14 +4,16 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
         DeckEntity::class,
         WordEntity::class,
+        WrongAnswerEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class VocabookDatabase : RoomDatabase() {
@@ -19,8 +21,35 @@ abstract class VocabookDatabase : RoomDatabase() {
 
     abstract fun wordDao(): WordDao
 
+    abstract fun wrongAnswerDao(): WrongAnswerDao
+
     companion object {
         const val DATABASE_NAME: String = "vocabook.db"
+
+        /**
+         * 버전 1(`decks`·`words`만 있던 스키마)에 오답 노트 테이블을 더합니다.
+         * 기존 단어·단어장 데이터는 그대로 두고 `wrong_answers`만 새로 만듭니다.
+         */
+        val MIGRATION_1_2: Migration =
+            object : Migration(1, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `wrong_answers` (" +
+                            "`word_id` INTEGER NOT NULL, " +
+                            "`wrong_count` INTEGER NOT NULL, " +
+                            "`is_active` INTEGER NOT NULL, " +
+                            "`last_wrong_answer` TEXT NOT NULL, " +
+                            "`last_wrong_at` INTEGER NOT NULL, " +
+                            "`updated_at` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`word_id`), " +
+                            "FOREIGN KEY(`word_id`) REFERENCES `words`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_wrong_answers_is_active` " +
+                            "ON `wrong_answers` (`is_active`)",
+                    )
+                }
+            }
 
         /** 처음 실행할 때 자동으로 만들어 주는 샘플 단어장 이름입니다. */
         const val SAMPLE_DECK_NAME: String = "기초 필수 영단어"
@@ -85,6 +114,7 @@ abstract class VocabookDatabase : RoomDatabase() {
                         DATABASE_NAME,
                     )
                     .addCallback(SeedCallback())
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { instance = it }
             }

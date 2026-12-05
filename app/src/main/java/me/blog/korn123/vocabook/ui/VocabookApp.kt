@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -78,6 +79,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -92,6 +94,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.blog.korn123.vocabook.R
+import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
@@ -100,10 +103,15 @@ import me.blog.korn123.vocabook.model.QuizState
 import me.blog.korn123.vocabook.model.Screen
 import me.blog.korn123.vocabook.model.VocabookUiState
 import me.blog.korn123.vocabook.model.Word
+import me.blog.korn123.vocabook.model.WrongNote
+import me.blog.korn123.vocabook.model.WrongReviewState
 import me.blog.korn123.vocabook.ui.theme.CorrectContainer
 import me.blog.korn123.vocabook.ui.theme.CorrectGreen
 import me.blog.korn123.vocabook.ui.theme.WrongContainer
 import me.blog.korn123.vocabook.ui.theme.WrongRed
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
@@ -125,6 +133,12 @@ fun VocabookApp(
     onSelectQuizChoice: (Int) -> Unit,
     onAdvanceQuiz: () -> Unit,
     onRetryQuiz: () -> Unit,
+    onOpenWrongNotes: (Long?) -> Unit,
+    onStartWrongReview: () -> Unit,
+    onSelectWrongReviewChoice: (Int) -> Unit,
+    onAdvanceWrongReview: () -> Unit,
+    onReleaseWrongAnswer: (Long) -> Unit,
+    onClearWrongAnswers: (Long?) -> Unit,
     onImportCsv: (Long, String) -> Unit,
     onBuildCsv: suspend (Long?) -> String,
     onNotifyExported: () -> Unit,
@@ -165,6 +179,7 @@ fun VocabookApp(
                         onDeleteDeck = onDeleteDeck,
                         onStartFlashcard = onStartFlashcard,
                         onStartQuiz = onStartQuiz,
+                        onOpenWrongNotes = onOpenWrongNotes,
                     )
 
                 is Screen.DeckDetail -> {
@@ -182,6 +197,7 @@ fun VocabookApp(
                             onToggleMemorized = onToggleMemorized,
                             onStartFlashcard = onStartFlashcard,
                             onStartQuiz = onStartQuiz,
+                            onOpenWrongNotes = onOpenWrongNotes,
                             onImportCsv = onImportCsv,
                             onBuildCsv = onBuildCsv,
                             onNotifyExported = onNotifyExported,
@@ -217,6 +233,19 @@ fun VocabookApp(
                         onRetry = onRetryQuiz,
                         onStartQuiz = onStartQuiz,
                     )
+
+                is Screen.WrongNotes ->
+                    WrongNotesScreen(
+                        state = state,
+                        deckId = screen.deckId,
+                        onBack = onGoBack,
+                        onGoHome = onGoHome,
+                        onStartReview = onStartWrongReview,
+                        onSelectChoice = onSelectWrongReviewChoice,
+                        onAdvance = onAdvanceWrongReview,
+                        onRelease = onReleaseWrongAnswer,
+                        onClearAll = { onClearWrongAnswers(screen.deckId) },
+                    )
             }
         }
     }
@@ -242,6 +271,8 @@ private fun noticeText(notice: Notice): String =
         Notice.ExportFailed -> stringResource(R.string.csv_export_failed)
         Notice.DeckIsEmpty -> stringResource(R.string.notice_deck_empty)
         Notice.FlashcardFinished -> stringResource(R.string.notice_flashcard_finished)
+        Notice.WrongAnswerReleased -> stringResource(R.string.notice_wrong_released)
+        is Notice.WrongNotesCleared -> stringResource(R.string.notice_wrong_cleared, notice.count)
     }
 
 // ------------------------------------------------------------------ 공통 조각
@@ -318,6 +349,7 @@ private fun HomeScreen(
     onDeleteDeck: (Long) -> Unit,
     onStartFlashcard: (Long?) -> Unit,
     onStartQuiz: (Long?) -> Unit,
+    onOpenWrongNotes: (Long?) -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var renamingDeck by remember { mutableStateOf<DeckSummary?>(null) }
@@ -359,6 +391,15 @@ private fun HomeScreen(
                     memorizedWords = state.memorizedCount,
                     progress = state.allProgressFraction,
                 )
+            }
+
+            if (state.totalWordCount > 0 || state.activeWrongCount > 0) {
+                item {
+                    WrongNotesEntryCard(
+                        activeCount = state.activeWrongCount,
+                        onClick = { onOpenWrongNotes(null) },
+                    )
+                }
             }
 
             if (state.totalWordCount > 0) {
@@ -667,6 +708,63 @@ private fun StudyCard(
     }
 }
 
+/** 홈·단어장 상세에서 오답 노트로 들어가는 카드입니다. */
+@Composable
+private fun WrongNotesEntryCard(
+    activeCount: Int,
+    onClick: () -> Unit,
+) {
+    val hasWrongAnswers = activeCount > 0
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (hasWrongAnswers) WrongContainer else MaterialTheme.colorScheme.surface,
+            ),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Assignment,
+                contentDescription = null,
+                tint = if (hasWrongAnswers) WrongRed else MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.wrong_notes_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text =
+                        if (hasWrongAnswers) {
+                            stringResource(R.string.wrong_notes_count, activeCount)
+                        } else {
+                            stringResource(R.string.wrong_notes_empty)
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (hasWrongAnswers) FontWeight.Bold else FontWeight.Normal,
+                    color = if (hasWrongAnswers) WrongRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!hasWrongAnswers) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.wrong_notes_entry_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- 단어장 상세
 
 @Composable
@@ -681,6 +779,7 @@ private fun DeckDetailScreen(
     onToggleMemorized: (Word) -> Unit,
     onStartFlashcard: (Long?) -> Unit,
     onStartQuiz: (Long?) -> Unit,
+    onOpenWrongNotes: (Long?) -> Unit,
     onImportCsv: (Long, String) -> Unit,
     onBuildCsv: suspend (Long?) -> String,
     onNotifyExported: () -> Unit,
@@ -813,6 +912,12 @@ private fun DeckDetailScreen(
                             Text(stringResource(R.string.home_quiz))
                         }
                     }
+                }
+                item {
+                    WrongNotesEntryCard(
+                        activeCount = state.wrongNotesFor(deckId).size,
+                        onClick = { onOpenWrongNotes(deckId) },
+                    )
                 }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1369,11 +1474,13 @@ private fun QuizPlayScreen(
     onBack: () -> Unit,
     onSelectChoice: (Int) -> Unit,
     onAdvance: () -> Unit,
+    title: String? = null,
+    accentColor: Color = MaterialTheme.colorScheme.secondary,
 ) {
     val question = session.current
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = session.deckName ?: stringResource(R.string.flashcard_scope_all),
+            title = title ?: session.deckName ?: stringResource(R.string.flashcard_scope_all),
             subtitle = stringResource(R.string.quiz_progress, session.index + 1, session.total),
             onBack = onBack,
         )
@@ -1384,7 +1491,7 @@ private fun QuizPlayScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .height(6.dp),
-            color = MaterialTheme.colorScheme.secondary,
+            color = accentColor,
         )
 
         Column(
@@ -1650,6 +1757,389 @@ private fun QuizNotEnoughScreen(
             ) {
                 Text(stringResource(R.string.action_home))
             }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ 오답 노트
+
+private val wrongDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd")
+
+private fun formatWrongDate(epochMillis: Long): String =
+    Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate().format(wrongDateFormatter)
+
+@Composable
+private fun WrongNotesScreen(
+    state: VocabookUiState,
+    deckId: Long?,
+    onBack: () -> Unit,
+    onGoHome: () -> Unit,
+    onStartReview: () -> Unit,
+    onSelectChoice: (Int) -> Unit,
+    onAdvance: () -> Unit,
+    onRelease: (Long) -> Unit,
+    onClearAll: () -> Unit,
+) {
+    when (val review = state.wrongReview) {
+        WrongReviewState.Idle ->
+            WrongNotesList(
+                notes = state.wrongNotesFor(deckId),
+                deckName = deckId?.let { state.summaryOf(it)?.deck?.name },
+                onBack = onBack,
+                onStartReview = onStartReview,
+                onRelease = onRelease,
+                onClearAll = onClearAll,
+            )
+
+        is WrongReviewState.InProgress ->
+            QuizPlayScreen(
+                session = review.session,
+                onBack = onBack,
+                onSelectChoice = onSelectChoice,
+                onAdvance = onAdvance,
+                title = stringResource(R.string.wrong_review_title),
+                accentColor = MaterialTheme.colorScheme.primary,
+            )
+
+        is WrongReviewState.Finished ->
+            WrongReviewResultScreen(
+                session = review.session,
+                activeCount = state.wrongNotesFor(deckId).size,
+                onBackToNotes = onBack,
+                onRetry = onStartReview,
+                onGoHome = onGoHome,
+            )
+
+        is WrongReviewState.NotEnoughWords ->
+            WrongReviewNotEnoughScreen(
+                available = review.available,
+                onBackToNotes = onBack,
+            )
+    }
+}
+
+@Composable
+private fun WrongNotesList(
+    notes: List<WrongNote>,
+    deckName: String?,
+    onBack: () -> Unit,
+    onStartReview: () -> Unit,
+    onRelease: (Long) -> Unit,
+    onClearAll: () -> Unit,
+) {
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = stringResource(R.string.wrong_notes_title),
+            subtitle = deckName ?: stringResource(R.string.wrong_notes_scope_all),
+            onBack = onBack,
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text =
+                            if (notes.isEmpty()) {
+                                stringResource(R.string.wrong_notes_empty)
+                            } else {
+                                stringResource(R.string.wrong_notes_count, notes.size)
+                            },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (notes.isNotEmpty()) {
+                        TextButton(onClick = { showClearDialog = true }) {
+                            Text(
+                                text = stringResource(R.string.wrong_notes_clear_all),
+                                color = WrongRed,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (notes.isEmpty()) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = stringResource(R.string.wrong_notes_empty),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.wrong_notes_empty_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.wrong_review_empty_body),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else {
+                item {
+                    Button(
+                        onClick = onStartReview,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.wrong_review_start_count, notes.size))
+                    }
+                }
+                items(notes, key = { it.word.id }) { note ->
+                    WrongNoteRow(note = note, onRelease = { onRelease(note.word.id) })
+                }
+            }
+        }
+    }
+
+    if (showClearDialog) {
+        ConfirmDialog(
+            title = stringResource(R.string.wrong_notes_clear_confirm_title),
+            body =
+                if (deckName == null) {
+                    stringResource(R.string.wrong_notes_clear_confirm_body_all, notes.size)
+                } else {
+                    stringResource(R.string.wrong_notes_clear_confirm_body_deck, deckName, notes.size)
+                },
+            confirmLabel = stringResource(R.string.wrong_notes_clear_all),
+            onConfirm = {
+                showClearDialog = false
+                onClearAll()
+            },
+            onDismiss = { showClearDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun WrongNoteRow(
+    note: WrongNote,
+    onRelease: () -> Unit,
+) {
+    val answer = note.wrongAnswer
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = note.word.term,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = note.word.meaning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedButton(onClick = onRelease) {
+                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = CorrectGreen)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.wrong_notes_release), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier =
+                        Modifier
+                            .background(WrongContainer, RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.wrong_notes_badge_count, answer.wrongCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = WrongRed,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.wrong_notes_last_at, formatWrongDate(answer.lastWrongAt)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text =
+                    if (answer.lastWrongAnswer.isBlank()) {
+                        stringResource(R.string.wrong_notes_last_choice_flashcard)
+                    } else {
+                        stringResource(R.string.wrong_notes_last_choice, answer.lastWrongAnswer)
+                    },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WrongReviewResultScreen(
+    session: QuizSession,
+    activeCount: Int,
+    onBackToNotes: () -> Unit,
+    onRetry: () -> Unit,
+    onGoHome: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.wrong_review_result_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.quiz_result_score, session.correctCount, session.total),
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.quiz_result_accuracy, session.accuracyPercent),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text =
+                        stringResource(
+                            if (session.correctCount == session.total) {
+                                R.string.wrong_review_result_perfect
+                            } else {
+                                R.string.wrong_review_result_good
+                            },
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.wrong_review_result_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = onBackToNotes,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.wrong_review_back))
+        }
+        if (activeCount > 0) {
+            Spacer(modifier = Modifier.height(8.dp))
+            FilledTonalButton(
+                onClick = onRetry,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.wrong_review_retry))
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onGoHome,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.action_home))
+        }
+    }
+}
+
+@Composable
+private fun WrongReviewNotEnoughScreen(
+    available: Int,
+    onBackToNotes: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Quiz,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = MaterialTheme.colorScheme.secondary,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.wrong_review_not_enough_title),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.wrong_review_not_enough_body, available),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Button(
+            onClick = onBackToNotes,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.wrong_review_back))
         }
     }
 }

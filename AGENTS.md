@@ -18,7 +18,7 @@
 
 ## 1. 프로젝트 개요 & 기술 스택
 
-직접 입력과 CSV 가져오기로 만드는 개인 영어 단어장 앱입니다. 단어장(덱) 관리, 단어 CRUD, CSV 가져오기/내보내기, TTS 발음이 붙은 플래시카드, 4지선다 퀴즈를 제공합니다. 서버·계정·네트워크가 없고 모든 데이터가 기기 안 Room DB에 있습니다.
+직접 입력과 CSV 가져오기로 만드는 개인 영어 단어장 앱입니다. 단어장(덱) 관리, 단어 CRUD, CSV 가져오기/내보내기, TTS 발음이 붙은 플래시카드, 4지선다 퀴즈, 오답 노트와 집중 복습을 제공합니다. 서버·계정·네트워크가 없고 모든 데이터가 기기 안 Room DB에 있습니다.
 
 | 항목 | 실제 값 | 근거 파일 |
 | --- | --- | --- |
@@ -30,9 +30,9 @@
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 | `app/build.gradle.kts` |
 | 네임스페이스 | `me.blog.korn123.vocabook` (`applicationId` 동일) | `app/build.gradle.kts` |
 | 버전 | `versionCode` 1 / `versionName` `0.0.1` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
-| 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` (버전 1), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
+| 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` (버전 2), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — 모두 `app/src/test`(JVM) | `gradle/libs.versions.toml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 41개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -54,22 +54,25 @@ app/src/main/java/me/blog/korn123/vocabook/
 ├── VocabookApplication.kt     # 수동 DI: Room DB → DefaultVocabookRepository
 ├── MainActivity.kt            # Compose 진입점, ViewModel 콜백 연결
 ├── model/
-│   └── VocabookModels.kt      # Deck, Word, DeckSummary, Screen, FlashcardSession,
-│                              #   QuizQuestion, QuizSession, QuizState, ImportSummary,
+│   └── VocabookModels.kt      # Deck, Word, WrongAnswer, WrongNote, DeckSummary, Screen, FlashcardSession,
+│                              #   QuizQuestion, QuizSession, QuizState, WrongReviewState, ImportSummary,
 │                              #   Notice, VocabookUiState
 ├── domain/                    # Android 의존 없는 순수 Kotlin
 │   ├── CsvCodec.kt            # CSV 파서/포매터 (따옴표·줄바꿈·BOM·헤더 별칭)
-│   └── QuizEngine.kt          # 4지선다 문제·보기 생성, 채점, 다음 문제
+│   ├── QuizEngine.kt          # 4지선다 문제·보기 생성, 채점, 다음 문제
+│   └── WrongAnswerRules.kt    # 오답 기록·누적·해제, 정렬, 집중 복습 문제 고르기
 ├── data/
 │   ├── VocabookRepository.kt  # 인터페이스 + DefaultVocabookRepository + Entity↔Model 매퍼
 │   └── local/
 │       ├── DeckEntity.kt      # decks 테이블
 │       ├── WordEntity.kt      # words 테이블
+│       ├── WrongAnswerEntity.kt # wrong_answers 테이블(단어당 한 행)
 │       ├── DeckDao.kt         # 단어장 CRUD
 │       ├── WordDao.kt         # 단어 CRUD·암기 상태·Flow 관찰
-│       └── VocabookDatabase.kt# @Database v1, 첫 실행 샘플 단어장 시드
+│       ├── WrongAnswerDao.kt  # 오답 기록 조회·누적·해제
+│       └── VocabookDatabase.kt# @Database v2, MIGRATION_1_2, 첫 실행 샘플 단어장 시드
 └── ui/
-    ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈 화면과 다이얼로그
+    ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트 화면과 다이얼로그
     ├── VocabookViewModel.kt   # 화면 상태(StateFlow)와 사용자 동작
     └── theme/Theme.kt         # Material 3 색·테마
 ```
@@ -80,7 +83,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 1. **`model/`과 `domain/`에는 `android`, `androidx` import를 넣지 않습니다.** 순수 Kotlin이어야 JVM 테스트가 빠르고, UI 없이 규칙을 검증할 수 있습니다.
 2. `model/`은 데이터와 화면 상태만 담고, 저장소나 Android API를 알지 못합니다. 사용자에게 보여 줄 문자열(리소스 id 포함)도 넣지 않습니다.
-3. `domain/`은 입력을 받아 결과를 돌려주는 규칙만 담습니다. `CsvCodec`은 `String` ↔ `CsvWordRow`, `QuizEngine`은 `List<Word>` → `List<QuizQuestion>`처럼 값만 주고받습니다.
+3. `domain/`은 입력을 받아 결과를 돌려주는 규칙만 담습니다. `CsvCodec`은 `String` ↔ `CsvWordRow`, `QuizEngine`은 `List<Word>` → `List<QuizQuestion>`, `WrongAnswerRules`는 `WrongAnswer?` + 단어 id → 갱신된 `WrongAnswer`처럼 값만 주고받습니다. 화면에 보여 줄 날짜 형식 같은 표현도 `ui/`에 둡니다.
 4. `data/`만 Room을 압니다. 화면은 `VocabookRepository` 인터페이스만 사용하고 DAO를 직접 호출하지 않습니다.
 5. `ui/`는 `VocabookUiState` 하나를 그리고, 사용자 동작은 `VocabookViewModel`의 함수로 올려 보냅니다. 화면에서 DB·파일을 직접 만지지 않습니다(SAF 입출력만 예외적으로 Compose에서 처리하고, CSV 변환은 `CsvCodec`·저장소에 맡깁니다).
 6. 모든 사용자 노출 문구는 `res/values/strings.xml`에 두고 `stringResource()`로 참조합니다. ViewModel과 model에는 한국어 문구를 하드코딩하지 않습니다.
@@ -88,9 +91,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 ---
 
-## 4. DB 스키마 (버전 1)
+## 4. DB 스키마 (버전 2)
 
-`vocabook.db` — `app/schemas/me.blog.korn123.vocabook.data.local.VocabookDatabase/1.json`에 내보냅니다.
+`vocabook.db` — `app/schemas/me.blog.korn123.vocabook.data.local.VocabookDatabase/`에 버전별 JSON(`1.json`, `2.json`)으로 내보냅니다.
 
 ### `decks`
 
@@ -118,6 +121,21 @@ app/src/main/java/me/blog/korn123/vocabook/
 - 처음 실행할 때 `SeedCallback`이 `기초 필수 영단어` 단어장과 샘플 10개를 넣습니다. 앱을 지웠다 다시 설치하지 않는 한 다시 넣지 않습니다.
 - 스키마를 바꾸면 버전을 올리고 `MIGRATION_n_n+1`을 추가한 뒤 `app/schemas`에 새 JSON을 함께 커밋합니다.
 
+### `wrong_answers` (버전 2에서 추가)
+
+| 컨럼 | 타입 | 설명 |
+| --- | --- | --- |
+| `word_id` | INTEGER PK | `words.id` FK, `ON DELETE CASCADE` — 단어 하나에 행 하나 |
+| `wrong_count` | INTEGER NOT NULL | 누적 오답 횟수(해제해도 유지) |
+| `is_active` | INTEGER NOT NULL | 1 = 복습 대기, 0 = 해제(복습 완료·전체 비우기) |
+| `last_wrong_answer` | TEXT NOT NULL | 마지막에 고른 보기(플래시카드 ‘다시 볼래요’는 빈 문자열) |
+| `last_wrong_at` | INTEGER NOT NULL | 마지막 오답 시각(epoch millis) |
+| `updated_at` | INTEGER NOT NULL | 마지막으로 행을 바꾼 시각 |
+
+- 인덱스: `index_wrong_answers_is_active` — 활성 오답만 세고 거릅니다.
+- 같은 단어를 또 틀리면 행을 새로 만들지 않고 `wrong_count`·`last_wrong_answer`·`last_wrong_at`만 갱신합니다(`WrongAnswerRules.record`).
+- 버전 1 → 2: `MIGRATION_1_2`가 `wrong_answers`와 인덱스를 만들고 기존 단어장·단어는 그대로 둡니다. `WrongAnswerMigrationTest`가 버전 1 스키마를 만든 뒤 Room으로 열어 스키마 검증과 CASCADE를 확인합니다.
+
 ---
 
 ## 5. CSV 규약
@@ -138,8 +156,8 @@ app/src/main/java/me/blog/korn123/vocabook/
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-- Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`).
-- 새 규칙(CSV·퀴즈·저장소)에는 같은 커밋에 단위 테스트를 추가합니다.
+- Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`).
+- 새 규칙(CSV·퀴즈·오답·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 41개입니다.
 
 ---
 

@@ -13,6 +13,7 @@ class VocabookApplication : Application() {
         DefaultVocabookRepository(
             deckDao = VocabookDatabase.getInstance(this).deckDao(),
             wordDao = VocabookDatabase.getInstance(this).wordDao(),
+            wrongAnswerDao = VocabookDatabase.getInstance(this).wrongAnswerDao(),
         )
     }
 }

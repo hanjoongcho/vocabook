@@ -97,6 +97,36 @@
     <string name="quiz_not_enough_body">4지선다 보기를 만들려면 단어가 4개 이상 있어야 해요. 지금은 %1$d개예요.</string>
     <string name="quiz_add_words">단어 추가하기</string>
 
+    <!-- 오답 노트 -->
+    <string name="wrong_notes_title">오답 노트</string>
+    <string name="wrong_notes_scope_all">모든 단어장</string>
+    <string name="wrong_notes_count">오답 %1$d개</string>
+    <string name="wrong_notes_empty">복습할 오답이 없어요</string>
+    <string name="wrong_notes_empty_body">퀴즈에서 틀리거나 플래시카드에서 ‘다시 볼래요’를 누른 단어가 여기에 모여요.</string>
+    <string name="wrong_notes_entry_body">틀린 단어를 모아 집중 복습할 수 있어요</string>
+    <string name="wrong_notes_badge_count">누적 %1$d회 오답</string>
+    <string name="wrong_notes_last_at">마지막 오답 %1$s</string>
+    <string name="wrong_notes_last_choice">마지막 선택: ‘%1$s’</string>
+    <string name="wrong_notes_last_choice_flashcard">플래시카드 ‘다시 볼래요’</string>
+    <string name="wrong_notes_release">복습 완료</string>
+    <string name="wrong_notes_clear_all">전체 비우기</string>
+    <string name="wrong_notes_clear_confirm_title">오답 노트를 비울까요?</string>
+    <string name="wrong_notes_clear_confirm_body_all">복습 대기 중인 오답 %1$d개를 모두 해제합니다. 누적 오답 횟수는 기록으로 남아요.</string>
+    <string name="wrong_notes_clear_confirm_body_deck">‘%1$s’ 단어장의 복습 대기 오답 %2$d개를 모두 해제합니다. 누적 오답 횟수는 기록으로 남아요.</string>
+
+    <!-- 집중 복습 -->
+    <string name="wrong_review_title">집중 복습</string>
+    <string name="wrong_review_start_count">집중 복습 시작 (%1$d문제)</string>
+    <string name="wrong_review_not_enough_title">단어가 조금 더 필요해요</string>
+    <string name="wrong_review_not_enough_body">4지선다 보기를 만들려면 전체 단어가 4개 이상 있어야 해요. 지금은 %1$d개예요.</string>
+    <string name="wrong_review_empty_body">오답 노트에 단어가 쌓이면 집중 복습을 시작할 수 있어요.</string>
+    <string name="wrong_review_result_title">오답 복습 결과</string>
+    <string name="wrong_review_result_hint">맞힌 단어는 오답 노트에서 해제되고, 틀린 단어는 누적 횟수가 올라갔어요.</string>
+    <string name="wrong_review_result_perfect">모든 오답을 정확히 맞혔어요!</string>
+    <string name="wrong_review_result_good">틀린 단어는 오답 노트에 남아 있어요. 다시 복습해 보세요.</string>
+    <string name="wrong_review_back">오답 노트 보기</string>
+    <string name="wrong_review_retry">다시 복습</string>
+
     <!-- CSV -->
     <string name="csv_imported">단어 %1$d개를 가져왔어요</string>
     <string name="csv_imported_with_skipped">단어 %1$d개를 가져오고 %2$d개는 건너뛰었어요</string>
@@ -114,5 +144,7 @@
     <string name="notice_invalid_word">영단어와 뜻을 모두 입력해 주세요</string>
     <string name="notice_deck_empty">공부할 단어가 없어요. 단어를 먼저 추가해 주세요</string>
     <string name="notice_flashcard_finished">플래시카드를 끝까지 봤어요</string>
+    <string name="notice_wrong_released">오답 노트에서 해제했어요</string>
+    <string name="notice_wrong_cleared">오답 노트에서 %1$d개를 비웠어요</string>
     <string name="tts_unavailable">이 기기에서 영어 발음을 재생할 수 없어요</string>
 </resources>

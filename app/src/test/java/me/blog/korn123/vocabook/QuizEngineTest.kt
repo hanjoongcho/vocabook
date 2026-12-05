@@ -123,6 +123,41 @@ class QuizEngineTest {
         assertEquals(questions.lastIndex, QuizEngine.advance(last).index)
     }
 
+    @Test
+    fun buildQuiz_withChoicePool_makesQuestionsOnlyFromQuestionWords() {
+        val allWords = wordsOf("apple", "book", "water", "friend", "school", "music")
+        val wrongWords = listOf(allWords[0], allWords[3])
+
+        val result = QuizEngine.buildQuiz(wrongWords, choicePool = allWords, random = Random(11))
+
+        val questions = (result as QuizEngine.BuildResult.Ready).questions
+        assertEquals(2, questions.size)
+        assertEquals(wrongWords.map { it.id }.toSet(), questions.map { it.wordId }.toSet())
+        questions.forEach { question ->
+            assertEquals(4, question.choices.size)
+            val word = allWords.first { it.id == question.wordId }
+            assertEquals(word.meaning, question.choices[question.correctIndex])
+        }
+    }
+
+    @Test
+    fun buildQuiz_withChoicePool_needsFourWordsInThePool() {
+        val allWords = wordsOf("apple", "book", "water")
+
+        val result = QuizEngine.buildQuiz(listOf(allWords.first()), choicePool = allWords)
+
+        assertEquals(3, (result as QuizEngine.BuildResult.NotEnoughWords).available)
+    }
+
+    @Test
+    fun buildQuiz_withChoicePool_limitsQuestionsToTen() {
+        val allWords = wordsOf(*Array(14) { "word$it" })
+
+        val result = QuizEngine.buildQuiz(allWords, choicePool = allWords, random = Random(5))
+
+        assertEquals(10, (result as QuizEngine.BuildResult.Ready).questions.size)
+    }
+
     private fun wordsOf(vararg terms: String): List<Word> = terms.mapIndexed { index, term -> word(index + 1L, term, "$term-뜻") }
 
     private fun word(
