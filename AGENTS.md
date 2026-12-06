@@ -29,7 +29,7 @@
 | 빌드 | AGP 9.4.1, Gradle 9.6.0, JDK 17 | `gradle/wrapper/gradle-wrapper.properties`, `app/build.gradle.kts` |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 | `app/build.gradle.kts` |
 | 네임스페이스 | `me.blog.korn123.vocabook` (`applicationId` 동일) | `app/build.gradle.kts` |
-| 버전 | `versionCode` 1 / `versionName` `0.0.1` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
+| 버전 | `versionCode` 3 / `versionName` `0.2.0` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
 | 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` · `study_logs` (버전 4), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
 | 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 118개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
