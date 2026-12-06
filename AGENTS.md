@@ -32,7 +32,8 @@
 | 버전 | `versionCode` 3 / `versionName` `0.2.0` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
 | 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` · `study_logs` (버전 4), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 118개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
+| 다국어 | 한국어 `values/`(기본) · 영어 `values-en/` 1:1, 앱별 언어(Android 13+) `res/xml/locales_config.xml`(`ko`·`en`) + 매니페스트 `android:localeConfig` | `app/src/main/res/values*/strings.xml`, `app/src/main/AndroidManifest.xml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 128개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -82,6 +83,11 @@ app/src/main/java/me/blog/korn123/vocabook/
     ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트·오늘의 복습·학습 통계 화면과 다이얼로그
     ├── VocabookViewModel.kt   # 화면 상태(StateFlow)와 사용자 동작
     └── theme/Theme.kt         # Material 3 색·테마
+
+app/src/main/res/
+├── values/strings.xml        # 한국어(기본) UI 문구 — 모든 키의 원본
+├── values-en/strings.xml     # 영어 UI 문구 — values와 1:1(키·포맷 인자 동일)
+└── xml/locales_config.xml    # Android 13+ 앱별 언어 설정(ko·en)
 ```
 
 ---
@@ -93,7 +99,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 3. `domain/`은 입력을 받아 결과를 돌려주는 규칙만 담습니다. `CsvCodec`은 `String` ↔ `CsvWordRow`, `QuizEngine`은 `List<Word>` → `List<QuizQuestion>`·채점된 `QuizSession`, `SpellingRules`는 `String` → 정규화된 철자·힌트·가려진 예문, `ReviewScheduler`는 `ReviewState` + `ReviewResult` + 현재 시각 → 다음 `ReviewState`, `WrongAnswerRules`는 `WrongAnswer?` + 단어 id → 갱신된 `WrongAnswer`처럼 값만 주고받습니다. 화면에 보여 줄 날짜 형식 같은 표현도 `ui/`에 둡니다.
 4. `data/`만 Room을 압니다. 화면은 `VocabookRepository` 인터페이스만 사용하고 DAO를 직접 호출하지 않습니다.
 5. `ui/`는 `VocabookUiState` 하나를 그리고, 사용자 동작은 `VocabookViewModel`의 함수로 올려 보냅니다. 화면에서 DB·파일을 직접 만지지 않습니다(SAF 입출력만 예외적으로 Compose에서 처리하고, CSV 변환은 `CsvCodec`·저장소에 맡깁니다).
-6. 모든 사용자 노출 문구는 `res/values/strings.xml`에 두고 `stringResource()`로 참조합니다. ViewModel과 model에는 한국어 문구를 하드코딩하지 않습니다.
+6. 모든 사용자 노출 문구는 `res/values/strings.xml`(한국어)에 두고 `stringResource()`로 참조합니다. 문구를 추가·수정하면 `res/values-en/strings.xml`(영어)도 **같은 키·같은 포맷 인자**로 함께 고칩니다(§11). ViewModel과 model에는 한국어·영어 문구를 하드코딩하지 않습니다.
 7. 화면 전환은 `Screen` sealed interface를 `when`으로 분기하고, 뒤로 가기는 `VocabookViewModel.goBack()`이 화면별 목적지를 정합니다.
 
 ---
@@ -190,9 +196,11 @@ app/src/main/java/me/blog/korn123/vocabook/
 ```
 
 - Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`, `StudyLogMigrationTest`).
-- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 118개입니다.
+- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 128개입니다.
 - 학습 통계 규칙은 순수 JVM 테스트(`StudyStatsTest`)로 날짜 경계·빈 날 0 채우기·streak·정답률·빈 데이터를 고정하고, 저장 경로는 `StudyLogRoomTest`가 실제 SQLite에서 날짜별 누적을 확인합니다.
 - 복습 주기 규칙은 순수 JVM 테스트(`ReviewSchedulerTest`)로 간격·숙련도·`Asia/Seoul` 날짜 경계·오늘 복습 대상 필터링을 고정하고, 저장소 경로는 `ReviewRoomTest`가 실제 SQLite에서 확인합니다.
+- 문자열 리소스는 `StringsResourceParityTest`가 `values/strings.xml`과 `values-en/strings.xml`의 키 집합·포맷 인자 일치, 빈 값·영어 문구 속 한글, `locales_config.xml`·매니페스트 연결을 소스 XML에서 검사합니다.
+- `EnglishResourcesTest`(`qualifiers = "en"`)·`KoreanResourcesTest`(`qualifiers = "ko"`)는 Robolectric으로 실제 리소스 해석을 확인합니다. 이를 위해 `app/build.gradle.kts`의 `testOptions.unitTests.isIncludeAndroidResources = true`가 켜져 있으니 끄지 마세요.
 - 퀴즈 입력 방식 저장은 SharedPreferences를 쓰므로 `QuizInputModeStoreTest`가 Robolectric으로 실제 저장·복원(deprecated 값 fallback 포함)을 확인합니다. 스펠링 규칙·힌트·예문 가리기는 순수 JVM 테스트(`SpellingRulesTest`)로 검증합니다.
 
 ---
@@ -245,3 +253,16 @@ app/src/main/java/me/blog/korn123/vocabook/
 - 저장 시점은 **판을 마칠 때 한 번**입니다. 퀴즈·집중 복습은 `advanceQuiz()`/`advanceWrongReview()`가 마지막 문제에서 `Finished`로 넘어갈 때 `StudyStatsRepository.recordQuizSession(total, correctCount)`, 플래시카드·오늘의 복습은 `markFlashcard()`가 마지막 카드에서 `recordFlashcardSession(본 카드 수, 새로 외운 수)`를 부릅니다. 문제별로 저장하지 않습니다.
 - 대시보드는 홈의 `학습 통계` 카드에서 `Screen.Stats`로 열고, `7일/30일` 전환은 `VocabookViewModel.setStatsRange()`가 `StudySummary`를 다시 계산합니다. 기록이 전혀 없으면(`hasStudyData = false`) 빈 상태 안내를, 그 밖에는 일별 막대 그래프(Compose `Canvas`)·정답률·streak·총 학습일·단어장별 암기율을 보여 줍니다.
 - 차트는 외부 라이브러리 없이 `Canvas`에 막대를 직접 그립니다. 문구는 모두 `values/strings.xml`의 `stats_*`입니다.
+
+---
+
+## 11. 다국어(한국어 · 영어) 규칙
+
+- 기준 문자열은 `app/src/main/res/values/strings.xml`(한국어)이고, 영어는 `values-en/strings.xml`에 **모든 키를 1:1로** 둡니다. 한쪽에만 키를 추가하면 `StringsResourceParityTest`가 실패합니다.
+- 포맷 인자는 두 파일에서 개수·순서·타입이 같아야 합니다(`%1$d`, `%1$s`, `%1$d%%`). 영어에서 어순이 달라지면 인자 순서를 바꾸지 말고 위치 지정자(`%2$d` …)를 그대로 쓰면서 문장만 재배치합니다. 예: `wrong_notes_clear_confirm_body_deck`는 한국어가 `%1$s`(단어장 이름)·`%2$d`(개수)이므로 영어도 같은 번호를 씁니다.
+- 직역 대신 화면에서 자연스러운 영어를 씁니다(`외웠어요` → `Got it`, `다시 볼래요` → `Review again`, `오답 노트` → `Missed words`). `StringsResourceParityTest.flashcardActionsUseNaturalEnglish`가 대표 문구를 고정합니다.
+- 앱은 로케일을 강제하지 않습니다. `res/xml/locales_config.xml`의 `ko`·`en`과 매니페스트 `android:localeConfig`로 Android 13+ 앱별 언어 설정만 지원하고, 그 밖의 기기 언어는 기본값(한국어)으로 보입니다.
+- 날짜·요일은 화면 로캘을 따릅니다. 오답 날짜는 `date_pattern` 리소스(한국어 `yyyy.MM.dd`, 영어 `MMM d, yyyy`)로, 통계 요일 머리글은 `DateTimeFormatter.ofPattern("E", 로캘)`로 만듭니다. `Locale.KOREAN` 같은 고정 로캘을 코드에 다시 넣지 마세요.
+- `ScreenHeader` 제목, 홈 학습 카드, 단어장 상세 액션 버튼(플래시카드·퀴즈·CSV), 플래시카드 평가 버튼, 통계 칩처럼 두 칸으로 나뉜 UI는 영어 문구가 길어질 수 있으므로 `maxLines`·`overflow = TextOverflow.Ellipsis`·`weight`·`contentPadding`을 함께 확인합니다.
+- 처음 실행 때 넣는 샘플 단어장 이름은 `sample_deck_name` 리소스를 기기 언어에 맞춰 쓰지만, 샘플 단어 10개의 뜻·메모는 학습 콘텐츠이므로 한국어 그대로 둡니다(영어 로케일용 샘플 정의는 별도 이슈 제안 대상).
+- TTS 발음은 학습 대상이 영어이므로 UI 언어와 무관하게 `Locale.US`를 씁니다.
