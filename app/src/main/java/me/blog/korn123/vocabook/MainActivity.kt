@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
                     onDeleteWord = viewModel::deleteWord,
                     onToggleMemorized = viewModel::toggleMemorized,
                     onStartFlashcard = viewModel::startFlashcard,
+                    onStartDailyReview = viewModel::startDailyReview,
+                    onRefreshReview = viewModel::refreshReviewWindow,
                     onFlipCard = viewModel::flipCard,
                     onMarkFlashcard = viewModel::markFlashcard,
                     onStartQuiz = viewModel::startQuiz,

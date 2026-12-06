@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.outlined.Circle
@@ -99,6 +100,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.blog.korn123.vocabook.R
 import me.blog.korn123.vocabook.domain.QuizEngine
+import me.blog.korn123.vocabook.domain.ReviewScheduler
 import me.blog.korn123.vocabook.domain.SpellingRules
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
@@ -135,6 +137,8 @@ fun VocabookApp(
     onDeleteWord: (Long) -> Unit,
     onToggleMemorized: (Word) -> Unit,
     onStartFlashcard: (Long?) -> Unit,
+    onStartDailyReview: () -> Unit,
+    onRefreshReview: () -> Unit,
     onFlipCard: () -> Unit,
     onMarkFlashcard: (Boolean) -> Unit,
     onStartQuiz: (Long?) -> Unit,
@@ -168,6 +172,9 @@ fun VocabookApp(
         }
     }
 
+    // 기기 날짜가 바뀐 채 앱으로 돌아오면 오늘의 복습 기준일을 다시 잽니다.
+    LaunchedEffect(Unit) { onRefreshReview() }
+
     BackHandler(enabled = state.screen != Screen.Home) { onGoBack() }
 
     Scaffold(
@@ -189,6 +196,7 @@ fun VocabookApp(
                         onRenameDeck = onRenameDeck,
                         onDeleteDeck = onDeleteDeck,
                         onStartFlashcard = onStartFlashcard,
+                        onStartDailyReview = onStartDailyReview,
                         onStartQuiz = onStartQuiz,
                         onQuizInputModeChange = onQuizInputModeChange,
                         onOpenWrongNotes = onOpenWrongNotes,
@@ -227,6 +235,21 @@ fun VocabookApp(
                     } else {
                         FlashcardScreen(
                             session = session,
+                            onBack = onGoBack,
+                            onFlip = onFlipCard,
+                            onMark = onMarkFlashcard,
+                        )
+                    }
+                }
+
+                Screen.DailyReview -> {
+                    val session = state.flashcard
+                    if (session == null) {
+                        MissingDeckScreen(onGoHome = onGoHome)
+                    } else {
+                        FlashcardScreen(
+                            session = session,
+                            title = stringResource(R.string.review_title),
                             onBack = onGoBack,
                             onFlip = onFlipCard,
                             onMark = onMarkFlashcard,
@@ -288,6 +311,8 @@ private fun noticeText(notice: Notice): String =
         Notice.FlashcardFinished -> stringResource(R.string.notice_flashcard_finished)
         Notice.WrongAnswerReleased -> stringResource(R.string.notice_wrong_released)
         is Notice.WrongNotesCleared -> stringResource(R.string.notice_wrong_cleared, notice.count)
+        Notice.DailyReviewFinished -> stringResource(R.string.notice_daily_review_finished)
+        Notice.DailyReviewEmpty -> stringResource(R.string.review_empty)
     }
 
 // ------------------------------------------------------------------ 공통 조각
@@ -363,6 +388,7 @@ private fun HomeScreen(
     onRenameDeck: (Long, String) -> Unit,
     onDeleteDeck: (Long) -> Unit,
     onStartFlashcard: (Long?) -> Unit,
+    onStartDailyReview: () -> Unit,
     onStartQuiz: (Long?) -> Unit,
     onQuizInputModeChange: (QuizInputMode) -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
@@ -407,6 +433,15 @@ private fun HomeScreen(
                     memorizedWords = state.memorizedCount,
                     progress = state.allProgressFraction,
                 )
+            }
+
+            if (state.totalWordCount > 0) {
+                item {
+                    DailyReviewCard(
+                        dueCount = state.dueReviewCount,
+                        onStart = onStartDailyReview,
+                    )
+                }
             }
 
             if (state.totalWordCount > 0 || state.activeWrongCount > 0) {
@@ -616,6 +651,70 @@ private fun SummaryCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
+        }
+    }
+}
+
+@Composable
+private fun DailyReviewCard(
+    dueCount: Int,
+    onStart: () -> Unit,
+) {
+    val hasDue = dueCount > 0
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = if (hasDue) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+            ),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Schedule,
+                    contentDescription = null,
+                    tint = if (hasDue) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.review_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text =
+                            if (hasDue) {
+                                stringResource(R.string.review_due_count, dueCount)
+                            } else {
+                                stringResource(R.string.review_empty)
+                            },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (hasDue) FontWeight.Bold else FontWeight.Normal,
+                        color = if (hasDue) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (hasDue) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onStart,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.review_start))
+                }
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.review_empty_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -1084,6 +1183,7 @@ private fun DeckDetailScreen(
                     items(words, key = { it.id }) { word ->
                         WordRow(
                             word = word,
+                            reviewDueBefore = state.reviewDueBefore,
                             onEdit = {
                                 editorWord = word
                                 showEditor = true
@@ -1177,11 +1277,19 @@ private fun DeckDetailScreen(
 @Composable
 private fun WordRow(
     word: Word,
+    reviewDueBefore: Long,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onToggleMemorized: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val reviewDays = ReviewScheduler.daysUntilReview(word.nextReviewAt, reviewDueBefore)
+    val reviewLabel =
+        if (reviewDays <= 0L) {
+            stringResource(R.string.word_review_today)
+        } else {
+            stringResource(R.string.word_review_in_days, reviewDays)
+        }
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onEdit,
@@ -1231,6 +1339,22 @@ private fun WordRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Schedule,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = if (reviewDays <= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = reviewLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (reviewDays <= 0L) FontWeight.Bold else FontWeight.Normal,
+                        color = if (reviewDays <= 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -1305,6 +1429,7 @@ private fun FlashcardScreen(
     onBack: () -> Unit,
     onFlip: () -> Unit,
     onMark: (Boolean) -> Unit,
+    title: String? = null,
 ) {
     val context = LocalContext.current
     val engineHolder = remember { mutableStateOf<TextToSpeech?>(null) }
@@ -1347,7 +1472,7 @@ private fun FlashcardScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
-            title = session.deckName ?: stringResource(R.string.flashcard_scope_all),
+            title = title ?: session.deckName ?: stringResource(R.string.flashcard_scope_all),
             subtitle = stringResource(R.string.flashcard_progress, session.index + 1, session.words.size),
             onBack = onBack,
         )

@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WordEntity::class,
         WrongAnswerEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class VocabookDatabase : RoomDatabase() {
@@ -48,6 +48,21 @@ abstract class VocabookDatabase : RoomDatabase() {
                         "CREATE INDEX IF NOT EXISTS `index_wrong_answers_is_active` " +
                             "ON `wrong_answers` (`is_active`)",
                     )
+                }
+            }
+
+        /**
+         * 버전 2에 복습 주기(SRS) 일정을 더합니다.
+         * `words`에 복습 예정일·간격·숙련도·마지막 복습 시각을 추가하고, 기존 단어는
+         * `next_review_at = 0`(바로 복습 가능)으로 채웁니다.
+         */
+        val MIGRATION_2_3: Migration =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `words` ADD COLUMN `next_review_at` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `words` ADD COLUMN `review_interval_days` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `words` ADD COLUMN `mastery_level` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `words` ADD COLUMN `last_reviewed_at` INTEGER NOT NULL DEFAULT 0")
                 }
             }
 
@@ -114,7 +129,7 @@ abstract class VocabookDatabase : RoomDatabase() {
                         DATABASE_NAME,
                     )
                     .addCallback(SeedCallback())
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

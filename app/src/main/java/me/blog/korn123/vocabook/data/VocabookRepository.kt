@@ -9,6 +9,9 @@ import me.blog.korn123.vocabook.data.local.WordEntity
 import me.blog.korn123.vocabook.data.local.WrongAnswerDao
 import me.blog.korn123.vocabook.data.local.WrongAnswerEntity
 import me.blog.korn123.vocabook.domain.CsvCodec
+import me.blog.korn123.vocabook.domain.ReviewResult
+import me.blog.korn123.vocabook.domain.ReviewScheduler
+import me.blog.korn123.vocabook.domain.ReviewState
 import me.blog.korn123.vocabook.domain.WrongAnswerRules
 import me.blog.korn123.vocabook.model.Deck
 import me.blog.korn123.vocabook.model.ImportSummary
@@ -59,6 +62,20 @@ interface VocabookRepository {
     )
 
     suspend fun wordsFor(deckId: Long?): List<Word>
+
+    // --------------------------------------------------------------- 복습 주기
+
+    /** 예정일이 [dueBefore](오늘 자정)보다 이르거나 같은 단어를 예정 순서로 돌려줍니다. */
+    suspend fun dueWords(dueBefore: Long): List<Word>
+
+    /**
+     * 평가 결과([result])로 다음 복습 일정을 계산해 저장합니다.
+     * `wordId` 단어가 없으면 아무것도 바꾸지 않습니다.
+     */
+    suspend fun recordReview(
+        wordId: Long,
+        result: ReviewResult,
+    )
 
     /** CSV를 읽어 단어장에 넣고, 새로 넣은 수와 건너뛴 수를 돌려줍니다. */
     suspend fun importCsv(
@@ -181,6 +198,39 @@ class DefaultVocabookRepository(
         return entities.map(WordEntity::toModel)
     }
 
+    // --------------------------------------------------------------- 복습 주기
+
+    override suspend fun dueWords(dueBefore: Long): List<Word> = wordDao.getDue(dueBefore).map(WordEntity::toModel)
+
+    override suspend fun recordReview(
+        wordId: Long,
+        result: ReviewResult,
+    ) {
+        val existing = wordDao.getById(wordId) ?: return
+        val now = clock()
+        val scheduled =
+            ReviewScheduler.schedule(
+                current =
+                    ReviewState(
+                        nextReviewAt = existing.nextReviewAt,
+                        intervalDays = existing.reviewIntervalDays,
+                        masteryLevel = existing.masteryLevel,
+                        lastReviewedAt = existing.lastReviewedAt,
+                    ),
+                result = result,
+                now = now,
+            )
+        wordDao.update(
+            existing.copy(
+                nextReviewAt = scheduled.nextReviewAt,
+                reviewIntervalDays = scheduled.intervalDays,
+                masteryLevel = scheduled.masteryLevel,
+                lastReviewedAt = scheduled.lastReviewedAt,
+                updatedAt = now,
+            ),
+        )
+    }
+
     override suspend fun importCsv(
         deckId: Long,
         csvText: String,
@@ -280,6 +330,10 @@ private fun WordEntity.toModel(): Word =
         isMemorized = isMemorized,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        nextReviewAt = nextReviewAt,
+        reviewIntervalDays = reviewIntervalDays,
+        masteryLevel = masteryLevel,
+        lastReviewedAt = lastReviewedAt,
     )
 
 private fun WrongAnswerEntity.toModel(): WrongAnswer =

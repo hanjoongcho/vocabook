@@ -24,6 +24,10 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): WordEntity?
 
+    /** 복습 예정일이 [dueBefore](오늘 자정)보다 이르거나 같은 단어를 예정 순서로 돌려줍니다. */
+    @Query("SELECT * FROM words WHERE next_review_at <= :dueBefore ORDER BY next_review_at ASC, id ASC")
+    suspend fun getDue(dueBefore: Long): List<WordEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(word: WordEntity): Long
 

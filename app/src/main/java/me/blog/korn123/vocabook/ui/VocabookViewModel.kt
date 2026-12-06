@@ -13,10 +13,13 @@ import me.blog.korn123.vocabook.VocabookApplication
 import me.blog.korn123.vocabook.data.QuizInputModeStore
 import me.blog.korn123.vocabook.data.VocabookRepository
 import me.blog.korn123.vocabook.domain.QuizEngine
+import me.blog.korn123.vocabook.domain.ReviewResult
+import me.blog.korn123.vocabook.domain.ReviewScheduler
 import me.blog.korn123.vocabook.domain.WrongAnswerRules
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
+import me.blog.korn123.vocabook.model.QuizAnswerOutcome
 import me.blog.korn123.vocabook.model.QuizInputMode
 import me.blog.korn123.vocabook.model.QuizSession
 import me.blog.korn123.vocabook.model.QuizState
@@ -25,6 +28,7 @@ import me.blog.korn123.vocabook.model.VocabookUiState
 import me.blog.korn123.vocabook.model.Word
 import me.blog.korn123.vocabook.model.WrongNote
 import me.blog.korn123.vocabook.model.WrongReviewState
+import java.time.ZoneId
 import kotlin.random.Random
 
 class VocabookViewModel @JvmOverloads constructor(
@@ -32,6 +36,8 @@ class VocabookViewModel @JvmOverloads constructor(
     private val repository: VocabookRepository = (application as VocabookApplication).vocabookRepository,
     private val quizInputModeStore: QuizInputModeStore = (application as VocabookApplication).quizInputModeStore,
     private val random: Random = Random.Default,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val zoneId: ZoneId = ZoneId.systemDefault(),
 ) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(VocabookUiState(quizInputMode = quizInputModeStore.load()))
     val uiState: StateFlow<VocabookUiState> = _uiState.asStateFlow()
@@ -65,6 +71,7 @@ class VocabookViewModel @JvmOverloads constructor(
                             allWords = words,
                             wrongNotes = wrongNotes,
                             isLoading = false,
+                            reviewDueBefore = ReviewScheduler.startOfDay(clock(), zoneId),
                             screen = state.screen.withoutDeletedDeck(summaries),
                         )
                     }
@@ -115,6 +122,7 @@ class VocabookViewModel @JvmOverloads constructor(
                     is Screen.Flashcard -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                     is Screen.Quiz -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                     is Screen.WrongNotes -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
+                    Screen.DailyReview -> Screen.Home
                 }
             state.copy(
                 screen = target,
@@ -235,9 +243,48 @@ class VocabookViewModel @JvmOverloads constructor(
     }
 
     /**
+     * 홈의 `오늘의 복습`을 시작합니다. 오늘 자정까지 예정일이 지난 단어를 예정 순서대로 플래시카드로 냅니다.
+     */
+    fun startDailyReview() {
+        viewModelScope.launch {
+            val todayStart = ReviewScheduler.startOfDay(clock(), zoneId)
+            val due = repository.dueWords(todayStart)
+            if (due.isEmpty()) {
+                _uiState.update { it.copy(reviewDueBefore = todayStart, notice = Notice.DailyReviewEmpty) }
+                return@launch
+            }
+            _uiState.update { state ->
+                state.copy(
+                    screen = Screen.DailyReview,
+                    flashcard =
+                        FlashcardSession(
+                            deckId = null,
+                            deckName = null,
+                            words = due,
+                            reviewMode = true,
+                        ),
+                    quiz = QuizState.Idle,
+                    wrongReview = WrongReviewState.Idle,
+                    reviewDueBefore = todayStart,
+                )
+            }
+        }
+    }
+
+    /** 기기 날짜가 바뀌었을 때 오늘의 복습 기준일을 다시 잡습니다. */
+    fun refreshReviewWindow() {
+        val todayStart = ReviewScheduler.startOfDay(clock(), zoneId)
+        if (_uiState.value.reviewDueBefore == todayStart) {
+            return
+        }
+        _uiState.update { it.copy(reviewDueBefore = todayStart) }
+    }
+
+    /**
      * 지금 카드의 암기 상태를 저장하고 다음 카드로 넘어갑니다.
      * 마지막 카드였다면 원래 화면(단어장 또는 홈)으로 돌아가며 끝났다고 알려 줍니다.
      * `다시 볼래요`로 표시한 단어는 오답 노트에도 함께 넣습니다.
+     * 두 답 모두 복습 주기(SRS) 일정을 갱신합니다.
      */
     fun markFlashcard(memorized: Boolean) {
         val session = _uiState.value.flashcard ?: return
@@ -247,6 +294,10 @@ class VocabookViewModel @JvmOverloads constructor(
             if (!memorized) {
                 repository.recordWrongAnswer(word.id, chosenAnswer = "")
             }
+            repository.recordReview(
+                word.id,
+                if (memorized) ReviewResult.Remembered else ReviewResult.Forgot,
+            )
         }
 
         val updatedWords =
@@ -257,9 +308,13 @@ class VocabookViewModel @JvmOverloads constructor(
         if (session.isLast) {
             _uiState.update { state ->
                 state.copy(
-                    screen = session.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home,
+                    screen =
+                        when {
+                            session.reviewMode -> Screen.Home
+                            else -> session.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
+                        },
                     flashcard = null,
-                    notice = Notice.FlashcardFinished,
+                    notice = if (session.reviewMode) Notice.DailyReviewFinished else Notice.FlashcardFinished,
                 )
             }
         } else {
@@ -342,15 +397,23 @@ class VocabookViewModel @JvmOverloads constructor(
             return
         }
         _uiState.update { it.copy(quiz = QuizState.InProgress(answered)) }
-        if (!QuizEngine.isCorrect(question, index)) {
-            val chosen = question.choices.getOrNull(index).orEmpty()
-            viewModelScope.launch { repository.recordWrongAnswer(question.wordId, chosen) }
+        val correct = QuizEngine.isCorrect(question, index)
+        viewModelScope.launch {
+            if (!correct) {
+                val chosen = question.choices.getOrNull(index).orEmpty()
+                repository.recordWrongAnswer(question.wordId, chosen)
+            }
+            repository.recordReview(
+                question.wordId,
+                if (correct) ReviewResult.Remembered else ReviewResult.Forgot,
+            )
         }
     }
 
     /**
      * 스펠링 문제에 답을 제출합니다. 틀리면 오답 노트에 기록하고,
      * 힌트를 쓰고 맞힌 답은 점수에 넣지 않으며 오답으로도 보지 않습니다.
+     * 숙련도는 정답만 올리고, 힌트를 쓰고 맞힌 답은 내일 다시 내도록 일정만 잡습니다.
      */
     fun submitQuizSpelling(input: String) {
         val snapshot = _uiState.value
@@ -364,8 +427,19 @@ class VocabookViewModel @JvmOverloads constructor(
             return
         }
         _uiState.update { it.copy(quiz = QuizState.InProgress(answered)) }
-        if (!QuizEngine.isSpellingCorrect(session.current, input)) {
-            viewModelScope.launch { repository.recordWrongAnswer(session.current.wordId, input.trim()) }
+        val question = session.current
+        val outcome = QuizEngine.outcome(answered, question) ?: return
+        val result =
+            when (outcome) {
+                QuizAnswerOutcome.Correct -> ReviewResult.Remembered
+                QuizAnswerOutcome.HintedCorrect -> ReviewResult.Hinted
+                QuizAnswerOutcome.Wrong -> ReviewResult.Forgot
+            }
+        viewModelScope.launch {
+            if (outcome == QuizAnswerOutcome.Wrong) {
+                repository.recordWrongAnswer(question.wordId, input.trim())
+            }
+            repository.recordReview(question.wordId, result)
         }
     }
 
@@ -422,7 +496,7 @@ class VocabookViewModel @JvmOverloads constructor(
         }
     }
 
-    /** 집중 복습에서 답을 골랐습니다. 맞히면 오답 노트에서 해제하고, 틀리면 누적합니다. */
+    /** 집중 복습에서 답을 골랐습니다. 맞히면 오답 노트에서 해제하고, 틀리면 누적합니다. 복습 일정도 같이 갱신합니다. */
     fun selectWrongReviewChoice(index: Int) {
         val snapshot = _uiState.value
         val current = snapshot.wrongReview as? WrongReviewState.InProgress ?: return
@@ -436,13 +510,18 @@ class VocabookViewModel @JvmOverloads constructor(
             return
         }
         _uiState.update { it.copy(wrongReview = WrongReviewState.InProgress(answered)) }
+        val correct = QuizEngine.isCorrect(question, index)
         val chosen = question.choices.getOrNull(index).orEmpty()
         viewModelScope.launch {
-            if (QuizEngine.isCorrect(question, index)) {
+            if (correct) {
                 repository.releaseWrongAnswer(question.wordId)
             } else {
                 repository.recordWrongAnswer(question.wordId, chosen)
             }
+            repository.recordReview(
+                question.wordId,
+                if (correct) ReviewResult.Remembered else ReviewResult.Forgot,
+            )
         }
     }
 

@@ -47,4 +47,12 @@ data class WordEntity(
     val createdAt: Long = 0L,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long = 0L,
+    @ColumnInfo(name = "next_review_at", defaultValue = "0")
+    val nextReviewAt: Long = 0L,
+    @ColumnInfo(name = "review_interval_days", defaultValue = "0")
+    val reviewIntervalDays: Int = 0,
+    @ColumnInfo(name = "mastery_level", defaultValue = "0")
+    val masteryLevel: Int = 0,
+    @ColumnInfo(name = "last_reviewed_at", defaultValue = "0")
+    val lastReviewedAt: Long = 0L,
 )

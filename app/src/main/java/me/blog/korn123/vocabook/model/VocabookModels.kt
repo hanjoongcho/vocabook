@@ -12,6 +12,9 @@ data class Deck(
 /**
  * 단어 한 개입니다. `example`(예문)과 `memo`(메모)는 비어 있을 수 있고,
  * `isMemorized`가 `true`이면 플래시카드에서 "외웠어요"로 표시한 단어입니다.
+ *
+ * `nextReviewAt`부터 `lastReviewedAt`까지는 복습 주기(SRS) 일정입니다.
+ * `nextReviewAt`은 복습 예정일의 자정(epoch millis)이고, `0`이면 바로 복습할 수 있는 단어입니다.
  */
 data class Word(
     val id: Long,
@@ -23,7 +26,15 @@ data class Word(
     val isMemorized: Boolean = false,
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
-)
+    val nextReviewAt: Long = 0L,
+    val reviewIntervalDays: Int = 0,
+    val masteryLevel: Int = 0,
+    val lastReviewedAt: Long = 0L,
+) {
+    /** 아직 한 번도 평가하지 않은 단어입니다(새 단어·마이그레이션된 기존 단어). */
+    val isReviewNew: Boolean
+        get() = reviewIntervalDays == 0 && lastReviewedAt == 0L
+}
 
 /** 홈 화면 카드에 쓰는 단어장 요약입니다. */
 data class DeckSummary(
@@ -70,6 +81,9 @@ sealed interface Screen {
     /** `deckId`가 `null`이면 전체 단어장을 대상으로 합니다. */
     data class Quiz(val deckId: Long?) : Screen
 
+    /** 예정 시각이 지난 단어로 시작하는 오늘의 복습입니다. */
+    data object DailyReview : Screen
+
     /**
      * 오답 노트입니다. `deckId`가 `null`이면 모든 단어장의 오답을,
      * 값이 있으면 그 단어장 단어의 오답만 모아 보여 줍니다.
@@ -85,6 +99,8 @@ data class FlashcardSession(
     val words: List<Word>,
     val index: Int = 0,
     val showBack: Boolean = false,
+    /** 오늘의 복습으로 시작한 판이면 `true`입니다. 끝나면 홈으로 돌아갑니다. */
+    val reviewMode: Boolean = false,
 ) {
     val current: Word
         get() = words[index]
@@ -243,6 +259,10 @@ sealed interface Notice {
     data object WrongAnswerReleased : Notice
 
     data class WrongNotesCleared(val count: Int) : Notice
+
+    data object DailyReviewFinished : Notice
+
+    data object DailyReviewEmpty : Notice
 }
 
 /** 앱 전체 화면이 참조하는 상태입니다. */
@@ -259,6 +279,8 @@ data class VocabookUiState(
     val wrongNotes: List<WrongNote> = emptyList(),
     val notice: Notice? = null,
     val isLoading: Boolean = true,
+    /** 오늘 날짜(기기 시간대)의 자정 시각입니다. `nextReviewAt`이 이 값 이하면 오늘 복습 대상입니다. */
+    val reviewDueBefore: Long = 0L,
 ) {
     val totalWordCount: Int
         get() = allWords.size
@@ -278,6 +300,20 @@ data class VocabookUiState(
     /** 복습 대기 중인 오답 수입니다. */
     val activeWrongCount: Int
         get() = wrongNotes.size
+
+    /** 오늘 복습 대상 단어를 예정 시각이 이른 순서로 정리한 목록입니다. */
+    val dueReviewWords: List<Word>
+        get() =
+            allWords
+                .filter { it.nextReviewAt <= reviewDueBefore }
+                .sortedWith(compareBy<Word> { it.nextReviewAt }.thenBy { it.id })
+
+    /** 오늘 복습할 단어 수입니다. 홈의 오늘의 복습 카드에 씁니다. */
+    val dueReviewCount: Int
+        get() = dueReviewWords.size
+
+    /** [word]가 오늘 복습 대상인지 확인합니다. */
+    fun isDueToday(word: Word): Boolean = word.nextReviewAt <= reviewDueBefore
 
     /** 단어장(또는 전체) 범위의 복습 대기 오답 목록입니다. 정렬은 그대로 유지합니다. */
     fun wrongNotesFor(deckId: Long?): List<WrongNote> = if (deckId == null) wrongNotes else wrongNotes.filter { it.word.deckId == deckId }
