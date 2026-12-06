@@ -42,7 +42,7 @@
   <tr>
     <td align="center" width="20%"><b>홈 · 학습 현황</b><br>진행률·학습 통계와<br>오늘의 복습</td>
     <td align="center" width="20%"><b>홈 · 단어장</b><br>답 입력 방식과<br>전체 단어로 공부</td>
-    <td align="center" width="20%"><b>단어장 상세</b><br>플래시카드·퀴즈·CSV와<br>단어 목록</td>
+    <td align="center" width="20%"><b>단어장 상세</b><br>플래시카드·퀴즈<br>CSV와 단어 목록</td>
     <td align="center" width="20%"><b>플래시카드 앞면</b><br>영단어와<br>발음 듣기</td>
     <td align="center" width="20%"><b>플래시카드 뒷면</b><br>뜻·예문·메모와<br>외웠어요·다시 볼래요</td>
   </tr>
