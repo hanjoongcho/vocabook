@@ -6,7 +6,7 @@
 
 An English wordbook I build for myself. Type words in by hand or import them in bulk from a CSV file, group them into decks, flip through them as flashcards with pronunciation, and check how well you know them with a multiple-choice or spelling quiz. Words you miss collect in **Missed words** for a focused review, a **spaced repetition (SRS)** schedule decides when each word comes back and shows it in **Today's review**, and the **study stats dashboard** shows your last 7 or 30 days of study, accuracy, and streak. The interface comes in **Korean and English** and follows your device language. There is no server, no account, and no network: every word stays on your device.
 
-Current version: **v0.2.0**.
+Current version: **v0.3.0**.
 
 ## Features
 
@@ -128,7 +128,7 @@ Current version: **v0.2.0**.
 ```
 
 The release version uses the `appVersionCode` / `appVersionName` defaults in `app/build.gradle.kts`; override them with
-`-PversionCode=3 -PversionName=0.2.0` when needed. Release signing is enabled only when all of
+`-PversionCode=4 -PversionName=0.3.0` when needed. Release signing is enabled only when all of
 `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` are set.
 
 ## Project structure
