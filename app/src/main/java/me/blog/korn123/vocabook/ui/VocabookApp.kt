@@ -13,10 +13,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,6 +93,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -503,7 +506,10 @@ private fun HomeScreen(
                     )
                 }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         StudyCard(
                             modifier = Modifier.weight(1f),
                             icon = { Icon(Icons.Filled.Style, contentDescription = null) },
@@ -833,15 +839,16 @@ private fun StudyCard(
     onClick: () -> Unit,
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.fillMaxHeight(),
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(16.dp),
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 18.dp),
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -858,6 +865,9 @@ private fun StudyCard(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1107,15 +1117,21 @@ private fun DeckDetailScreen(
                                 onClick = { onStartFlashcard(deckId) },
                                 modifier = Modifier.weight(1f),
                                 enabled = words.isNotEmpty(),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             ) {
                                 Icon(Icons.Filled.Style, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.home_flashcard))
+                                Text(
+                                    text = stringResource(R.string.home_flashcard),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             Button(
                                 onClick = { onStartQuiz(deckId) },
                                 modifier = Modifier.weight(1f),
                                 enabled = words.isNotEmpty(),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 colors =
                                     ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.secondary,
@@ -1125,13 +1141,16 @@ private fun DeckDetailScreen(
                                 Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    stringResource(
-                                        if (state.quizInputMode == QuizInputMode.Spelling) {
-                                            R.string.quiz_mode_spelling_card
-                                        } else {
-                                            R.string.home_quiz
-                                        },
-                                    ),
+                                    text =
+                                        stringResource(
+                                            if (state.quizInputMode == QuizInputMode.Spelling) {
+                                                R.string.quiz_mode_spelling_card
+                                            } else {
+                                                R.string.home_quiz
+                                            },
+                                        ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -1159,10 +1178,15 @@ private fun DeckDetailScreen(
                                 )
                             },
                             modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         ) {
                             Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.deck_detail_import_csv))
+                            Text(
+                                text = stringResource(R.string.deck_detail_import_csv),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         OutlinedButton(
                             onClick = {
@@ -1177,10 +1201,15 @@ private fun DeckDetailScreen(
                                 }
                             },
                             modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         ) {
                             Icon(Icons.Filled.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.deck_detail_export_csv))
+                            Text(
+                                text = stringResource(R.string.deck_detail_export_csv),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -1565,19 +1594,29 @@ private fun FlashcardScreen(
                 OutlinedButton(
                     onClick = { onMark(false) },
                     modifier = Modifier.weight(1f).height(52.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.flashcard_need_review))
+                    Text(
+                        text = stringResource(R.string.flashcard_need_review),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Button(
                     onClick = { onMark(true) },
                     modifier = Modifier.weight(1f).height(52.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = CorrectGreen),
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.flashcard_memorized))
+                    Text(
+                        text = stringResource(R.string.flashcard_memorized),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
@@ -2222,10 +2261,18 @@ private fun QuizNotEnoughScreen(
 
 // ------------------------------------------------------------------ 오답 노트
 
-private val wrongDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd")
+/** 기기(앱) 언어의 날짜 형식(`date_pattern`)으로 오답 날짜를 보여 줍니다. */
+@Composable
+private fun formatWrongDate(epochMillis: Long): String {
+    val pattern = stringResource(R.string.date_pattern)
+    val locale = currentLocale()
+    val formatter = remember(pattern, locale) { DateTimeFormatter.ofPattern(pattern, locale) }
+    return Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate().format(formatter)
+}
 
-private fun formatWrongDate(epochMillis: Long): String =
-    Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate().format(wrongDateFormatter)
+/** 화면에 적용 중인 로캘입니다(Android 13+ 앱별 언어 설정 포함). */
+@Composable
+private fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
 
 @Composable
 private fun WrongNotesScreen(
@@ -2310,6 +2357,8 @@ private fun WrongNotesList(
                             },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     if (notes.isNotEmpty()) {
@@ -2318,6 +2367,8 @@ private fun WrongNotesList(
                                 text = stringResource(R.string.wrong_notes_clear_all),
                                 color = WrongRed,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -2418,10 +2469,18 @@ private fun WrongNoteRow(
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                OutlinedButton(onClick = onRelease) {
+                OutlinedButton(
+                    onClick = onRelease,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                ) {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp), tint = CorrectGreen)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(stringResource(R.string.wrong_notes_release), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = stringResource(R.string.wrong_notes_release),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -2727,6 +2786,8 @@ private fun StatsChartCard(
     val barColor = MaterialTheme.colorScheme.primary
     val emptyBarColor = MaterialTheme.colorScheme.surfaceVariant
     val maxAmount = days.maxOfOrNull { it.studyAmount } ?: 0
+    val locale = currentLocale()
+    val weekDayFormatter = remember(locale) { DateTimeFormatter.ofPattern("E", locale) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -2799,7 +2860,7 @@ private fun StatsChartCard(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = statsDayLabel(day, rangeDays, isToday),
+                            text = statsDayLabel(day, rangeDays, isToday, weekDayFormatter),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                             color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2812,14 +2873,15 @@ private fun StatsChartCard(
     }
 }
 
-/** 7일 구간은 요일(월·화…), 30일 구간은 5일 간격과 오늘의 날짜를 보여 줍니다. */
+/** 7일 구간은 요일(월·화…), 30일 구간은 5일 간격과 오늘의 날짜를 보여 줍니다. 요일은 화면 로캘을 따릅니다. */
 private fun statsDayLabel(
     day: StudyLog,
     rangeDays: Int,
     isToday: Boolean,
+    weekDayFormatter: DateTimeFormatter,
 ): String =
     if (rangeDays <= StudyStats.RANGE_WEEK_DAYS) {
-        day.date.format(DateTimeFormatter.ofPattern("E", Locale.KOREAN))
+        day.date.format(weekDayFormatter)
     } else if (isToday || day.date.dayOfMonth % 5 == 0) {
         day.date.dayOfMonth.toString()
     } else {

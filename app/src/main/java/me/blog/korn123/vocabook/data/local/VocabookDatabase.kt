@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import me.blog.korn123.vocabook.R
 
 @Database(
     entities = [
@@ -90,12 +91,11 @@ abstract class VocabookDatabase : RoomDatabase() {
                 }
             }
 
-        /** 처음 실행할 때 자동으로 만들어 주는 샘플 단어장 이름입니다. */
-        const val SAMPLE_DECK_NAME: String = "기초 필수 영단어"
-
         /**
          * 첫 실행 시 바로 써 볼 수 있도록 넣어 두는 샘플 단어입니다.
          * 앱을 지웠다 다시 설치하지 않는 한 다시 넣지 않습니다.
+         * 단어장 이름은 기기 언어를 따르는 `sample_deck_name` 리소스를 쓰고,
+         * 단어 뜻·메모는 학습 콘텐츠라 한국어 그대로 둡니다.
          */
         internal val SAMPLE_WORDS: List<SampleWord> =
             listOf(
@@ -112,12 +112,12 @@ abstract class VocabookDatabase : RoomDatabase() {
             )
 
         /** 첫 실행 시 샘플 단어장을 한 번 넣는 콜백입니다. */
-        private class SeedCallback : Callback() {
+        private class SeedCallback(private val context: Context) : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 val now = System.currentTimeMillis()
                 val deckStatement = db.compileStatement("INSERT INTO decks (name, created_at) VALUES (?, ?)")
-                deckStatement.bindString(1, SAMPLE_DECK_NAME)
+                deckStatement.bindString(1, context.getString(R.string.sample_deck_name))
                 deckStatement.bindLong(2, now)
                 val deckId = deckStatement.executeInsert()
 
@@ -152,7 +152,7 @@ abstract class VocabookDatabase : RoomDatabase() {
                         VocabookDatabase::class.java,
                         DATABASE_NAME,
                     )
-                    .addCallback(SeedCallback())
+                    .addCallback(SeedCallback(context.applicationContext))
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }

@@ -1,10 +1,12 @@
 # vocabook
 
+한국어 | [English](./README.en.md)
+
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 
-내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. **학습 통계 대시보드**에서는 최근 7·30일 학습량과 정답률·연속 학습일을 확인합니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
+내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. **학습 통계 대시보드**에서는 최근 7·30일 학습량과 정답률·연속 학습일을 확인합니다. 화면 문구는 **한국어와 영어**를 지원해 기기 언어를 따라갑니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
 
-현재 버전은 **v0.2.0**입니다.
+현재 버전은 **v0.3.0**입니다.
 
 ## 주요 기능
 
@@ -88,6 +90,14 @@
 - 퀴즈·집중 복습·플래시카드(오늘의 복습 포함)를 한 판 마치면 그날 기록에 판 단위 요약이 더해집니다(문제별 저장 없음).
 - 학습 기록이 하나도 없으면 그래프 대신 빈 상태 안내를 보여 줍니다.
 
+### 다국어 지원 (한국어 · English)
+
+- 화면의 모든 문구가 `res/values/strings.xml`(한국어)과 `res/values-en/strings.xml`(영어)에 있습니다. 기기 언어가 영어면 영어 문구로, 그 밖에는 한국어 문구로 보입니다. 로케일을 강제하지 않습니다.
+- Android 13(API 33) 이상에서는 **앱별 언어 설정**도 쓸 수 있습니다. `res/xml/locales_config.xml`에 `ko`·`en`을 등록하고 `AndroidManifest.xml`의 `android:localeConfig`로 연결했으므로, 시스템 설정의 **설정 → 앱 → vocabook → 언어**에서 앱 언어만 따로 고를 수 있습니다.
+- 스낵바·다이얼로그·`contentDescription`(접근성)·CSV 파일 이름·오답 노트의 날짜 형식까지 모두 리소스를 씁니다. 날짜는 기기 언어의 형식(`date_pattern`)으로, 요일 머리글은 화면 언어로 표시됩니다.
+- 영어 문구가 길어져도 홈 학습 카드·단어장 상세 버튼·퀴즈 보기·통계 칩이 어색하게 잘리지 않도록 `maxLines`·`overflow`·`weight`를 점검했습니다.
+- 두 파일의 **키 집합과 포맷 인자(`%1$d`, `%2$s`, `%%`)가 1:1로 같은지** `StringsResourceParityTest`가 검사하고, `EnglishResourcesTest`·`KoreanResourcesTest`(Robolectric)가 `en`·`ko` 로캘에서 실제로 영어·한국어 문구가 선택되는지 확인합니다. 문구를 추가할 때는 두 파일을 함께 고쳐야 테스트가 통과합니다.
+
 ## 다운로드 · 설치
 
 - 아직 GitHub Release가 없습니다. 서명 APK는 `v*` 태그를 푸시하면 GitHub Actions(`Release APK`)가 빌드해 Release에 첨부합니다.
@@ -109,7 +119,8 @@
 | 빌드 | Android Gradle Plugin 9.4.1, Gradle 9.6.0, JDK 17 |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 |
 | 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers`·`study_logs` 테이블, DB 버전 4, `words`에 복습 일정 컬럼) |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 118개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·복습 주기·학습 통계·Room DAO·마이그레이션), 모두 `app/src/test` |
+| 다국어 | 한국어 `values/`(기본) · 영어 `values-en/`, 앱별 언어 `res/xml/locales_config.xml`(`ko`·`en`) — 키·포맷 인자 1:1 검증 |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 128개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·복습 주기·학습 통계·문자열 리소스 키 일치·로캘별 문구 선택·Room DAO·마이그레이션), 모두 `app/src/test` |
 | 라이선스 | GPL-3.0 |
 
 ```bash
@@ -117,7 +128,7 @@
 ```
 
 릴리스 버전은 `app/build.gradle.kts`의 `appVersionCode` / `appVersionName` 기본값을 쓰고, 필요하면
-`-PversionCode=3 -PversionName=0.2.0`로 덮어쓸 수 있습니다. 서명은 `ANDROID_KEYSTORE_PATH`,
+`-PversionCode=4 -PversionName=0.3.0`로 덮어쓸 수 있습니다. 서명은 `ANDROID_KEYSTORE_PATH`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 환경변수가 모두 있을 때만 켜집니다.
 
 ## 프로젝트 구조
@@ -130,6 +141,11 @@ app/src/main/java/me/blog/korn123/vocabook/
 ├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, ReviewScheduler, SpellingRules, StudyStats, WrongAnswerRules) — Android 의존 없음
 ├── data/                    # VocabookRepository + Room DAO·Entity·Database, StudyStatsRepository, QuizInputModeStore(SharedPreferences)
 └── ui/                      # Compose 화면, VocabookViewModel, 테마
+
+app/src/main/res/
+├── values/strings.xml        # 한국어(기본) UI 문구 — 모든 키의 원본
+├── values-en/strings.xml     # 영어 UI 문구 — values와 1:1(키·포맷 인자 동일)
+└── xml/locales_config.xml    # Android 13+ 앱별 언어 설정(ko·en)
 ```
 
 자세한 계층 규칙·DB 스키마·문자열 규약은 [AGENTS.md](./AGENTS.md)에 정리해 두었습니다.
@@ -142,7 +158,7 @@ MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행합니다.
 2. ~~스펠링 직접 입력 퀴즈 모드~~ — 구현 완료
 3. ~~복습 주기(SRS) / 오늘의 복습~~ — 구현 완료
 4. ~~학습 통계 대시보드~~ — 구현 완료
-5. 한·영 다국어 지원
+5. ~~한·영 다국어 지원~~ — 구현 완료
 
 ## 라이선스
 

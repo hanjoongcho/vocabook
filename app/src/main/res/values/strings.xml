@@ -12,6 +12,10 @@
     <string name="action_more">더 보기</string>
     <string name="label_example">예문</string>
     <string name="label_memo">메모</string>
+    <!-- 날짜 표시 형식(기기 언어에 맞춰 values-en에서 바꿉니다) -->
+    <string name="date_pattern">yyyy.MM.dd</string>
+    <!-- 처음 실행할 때 만드는 샘플 단어장 이름 -->
+    <string name="sample_deck_name">기초 필수 영단어</string>
 
     <!-- 홈 -->
     <string name="home_tagline">나만의 영어 단어장</string>

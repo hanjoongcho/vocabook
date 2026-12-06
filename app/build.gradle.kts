@@ -7,9 +7,9 @@ plugins {
 }
 
 // Release version. Defaults match the current app version and can be overridden from the
-// command line or CI, e.g. ./gradlew assembleRelease -PversionCode=3 -PversionName=0.2.0
-val appVersionCode = findProperty("versionCode")?.toString()?.toIntOrNull() ?: 3
-val appVersionName = findProperty("versionName")?.toString()?.takeIf { it.isNotBlank() } ?: "0.2.0"
+// command line or CI, e.g. ./gradlew assembleRelease -PversionCode=4 -PversionName=0.3.0
+val appVersionCode = findProperty("versionCode")?.toString()?.toIntOrNull() ?: 4
+val appVersionName = findProperty("versionName")?.toString()?.takeIf { it.isNotBlank() } ?: "0.3.0"
 
 // Release signing is enabled only when every keystore environment variable is present, so a
 // local build without a keystore keeps working (it just produces an unsigned release APK).
@@ -70,6 +70,9 @@ configure<ApplicationExtension> {
     }
 
     testOptions {
+        // Robolectric 테스트가 values/·values-en/ 문자열 리소스를 실제로 읽도록 패키징된 리소스를 넣습니다.
+        // (로캘별 문구 선택 검증: LocalizedResourcesTest)
+        unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             // Robolectric이 임시 파일을 쓰는 위치를 빌드 디렉터리로 옮겨
             // 작은 /tmp 볼륨에서 실패하지 않게 합니다.
