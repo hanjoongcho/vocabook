@@ -17,9 +17,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 버전 1 DB를 버전 2로 올릴 때 `MIGRATION_1_2`가 `wrong_answers` 테이블을 만들고
+ * 버전 1 DB를 올릴 때 `MIGRATION_1_2`가 `wrong_answers` 테이블을 만들고
  * 기존 단어장·단어를 그대로 두는지 확인합니다.
  *
+ * 지금 DB 버전은 3이므로 `MIGRATION_2_3`도 함께 넘겨 1 → 2 → 3 경로를 엽니다.
  * 버전 1 스키마는 `app/schemas/.../1.json`의 CREATE 문을 그대로 씁니다.
  * 마이그레이션 뒤에는 Room이 스키마를 검증하므로, 컬럼이나 인덱스가 어긋나면 여기서 실패합니다.
  */
@@ -47,7 +48,7 @@ class WrongAnswerMigrationTest {
             val database =
                 Room
                     .databaseBuilder(context, VocabookDatabase::class.java, databaseName)
-                    .addMigrations(VocabookDatabase.MIGRATION_1_2)
+                    .addMigrations(VocabookDatabase.MIGRATION_1_2, VocabookDatabase.MIGRATION_2_3)
                     .allowMainThreadQueries()
                     .build()
             try {
@@ -56,6 +57,10 @@ class WrongAnswerMigrationTest {
                 val word = database.wordDao().getAll().single()
                 assertEquals("apple", word.term)
                 assertEquals("사과", word.meaning)
+                // 버전 3에서 더해진 복습 일정도 기본값(바로 복습 가능)으로 채워집니다.
+                assertEquals(0L, word.nextReviewAt)
+                assertEquals(0, word.reviewIntervalDays)
+                assertEquals(0, word.masteryLevel)
 
                 // 새로 생긴 wrong_answers 테이블에 기록할 수 있습니다.
                 database.wrongAnswerDao().upsert(
