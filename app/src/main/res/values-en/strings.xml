@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">vocabook</string>
+
+    <!-- Common -->
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_save">Save</string>
+    <string name="action_add">Add</string>
+    <string name="action_back">Back</string>
+    <string name="action_home">Home</string>
+    <string name="action_more">More options</string>
+    <string name="label_example">Example</string>
+    <string name="label_memo">Memo</string>
+    <!-- Date format shown in the wrong answer notes -->
+    <string name="date_pattern">MMM d, yyyy</string>
+    <!-- Name of the sample deck created on first launch -->
+    <string name="sample_deck_name">Essential starter words</string>
+
+    <!-- Home -->
+    <string name="home_tagline">Your own English wordbook</string>
+    <string name="home_loading">Loading your decks…</string>
+    <string name="home_summary_title">Your progress</string>
+    <string name="home_total_words">%1$d words in total</string>
+    <string name="home_memorized_words">%1$d words memorized</string>
+    <string name="home_progress_percent">%1$d%%</string>
+    <string name="home_decks_title">My decks</string>
+    <string name="home_deck_add">New deck</string>
+    <string name="home_deck_empty_title">No decks yet</string>
+    <string name="home_deck_empty_body">Create a deck and add your first word.</string>
+    <string name="home_deck_word_count">%1$d words</string>
+    <string name="home_deck_memorized_count">%1$d memorized</string>
+    <string name="home_study_all_title">Study all words</string>
+    <string name="home_study_all_body">Review all %1$d words from every deck at once</string>
+    <string name="home_flashcard">Flashcards</string>
+    <string name="home_quiz">Quiz</string>
+
+    <!-- Daily review (SRS) -->
+    <string name="review_title">Today\'s review</string>
+    <string name="review_due_count">%1$d words due for review</string>
+    <string name="review_empty">Nothing to review today</string>
+    <string name="review_empty_body">Words you need to review will show up here. For now, try the flashcards or a quiz.</string>
+    <string name="review_start">Start review</string>
+    <string name="word_review_today">Review today</string>
+    <string name="word_review_in_days">Review in %1$d days</string>
+    <string name="home_deck_menu_rename">Rename</string>
+    <string name="home_deck_menu_delete">Delete deck</string>
+    <string name="home_deck_delete_confirm_title">Delete this deck?</string>
+    <string name="home_deck_delete_confirm_body">“%1$s” and its %2$d words will be deleted together. This can\'t be undone.</string>
+
+    <!-- Create · rename deck -->
+    <string name="deck_create_title">New deck</string>
+    <string name="deck_create_label">Deck name</string>
+    <string name="deck_create_placeholder">e.g. TOEIC vocabulary</string>
+    <string name="deck_rename_title">Rename deck</string>
+
+    <!-- Deck detail -->
+    <string name="deck_detail_words">%1$d words</string>
+    <string name="deck_detail_memorized">%1$d memorized</string>
+    <string name="deck_detail_add_word">Add word</string>
+    <string name="deck_detail_import_csv">Import CSV</string>
+    <string name="deck_detail_export_csv">Export CSV</string>
+    <string name="deck_detail_empty_title">No words yet</string>
+    <string name="deck_detail_empty_body">Add a word yourself or import a CSV file to get started.</string>
+    <string name="word_memorized_badge">Memorized</string>
+    <string name="word_not_memorized_badge">Needs review</string>
+    <string name="word_memorized_toggle">Toggle memorized</string>
+    <string name="word_menu_edit">Edit</string>
+    <string name="word_menu_delete">Delete</string>
+    <string name="word_delete_confirm_title">Delete this word?</string>
+    <string name="word_delete_confirm_body">“%1$s” will be removed from this deck.</string>
+
+    <!-- Word editor -->
+    <string name="word_editor_add_title">Add word</string>
+    <string name="word_editor_edit_title">Edit word</string>
+    <string name="word_editor_term">Word</string>
+    <string name="word_editor_term_placeholder">e.g. vocabulary</string>
+    <string name="word_editor_meaning">Meaning</string>
+    <string name="word_editor_meaning_placeholder">e.g. a round fruit</string>
+    <string name="word_editor_example">Example (optional)</string>
+    <string name="word_editor_memo">Memo (optional)</string>
+    <string name="word_editor_required">Enter both the word and its meaning</string>
+
+    <!-- Flashcards -->
+    <string name="flashcard_title">Flashcards</string>
+    <string name="flashcard_scope_all">All words</string>
+    <string name="flashcard_hint_show">Tap the card to see the meaning</string>
+    <string name="flashcard_hint_hide">Tap the card to hide the meaning again</string>
+    <string name="flashcard_pronounce">Play pronunciation</string>
+    <string name="flashcard_need_review">Review again</string>
+    <string name="flashcard_memorized">Got it</string>
+    <string name="flashcard_progress">%1$d / %2$d</string>
+
+    <!-- Quiz -->
+    <string name="quiz_title">Quiz</string>
+    <string name="quiz_mode_label">Answer type</string>
+    <string name="quiz_mode_multiple_choice">Multiple choice</string>
+    <string name="quiz_mode_spelling">Spelling</string>
+    <string name="quiz_mode_spelling_card">Spelling quiz</string>
+    <string name="quiz_prompt">Choose the right meaning</string>
+    <string name="quiz_progress">%1$d / %2$d</string>
+    <string name="quiz_correct">Correct!</string>
+    <string name="quiz_wrong">Not quite. The answer is “%1$s”</string>
+    <string name="quiz_next">Next question</string>
+    <string name="quiz_see_result">See results</string>
+    <string name="quiz_result_title">Quiz results</string>
+    <string name="quiz_result_score">%1$d / %2$d</string>
+    <string name="quiz_result_accuracy">%1$d%% accuracy</string>
+    <string name="quiz_result_perfect">Perfect! You knew every word.</string>
+    <string name="quiz_result_good">Nice work! A little more review will help.</string>
+    <string name="quiz_result_hinted_only">You spelled them all correctly. Try without hints next time?</string>
+    <string name="quiz_result_hint_note">%1$d questions answered with a hint didn\'t count toward your score</string>
+    <string name="quiz_result_retry_hint">Review the words you missed with flashcards and mark them “Review again”.</string>
+    <string name="quiz_retry">Try again</string>
+    <string name="quiz_not_enough_title">You need a few more words</string>
+    <string name="quiz_not_enough_body">A multiple-choice quiz needs at least 4 words to build the choices. You have %1$d.</string>
+    <string name="quiz_not_enough_body_spelling">A spelling quiz needs at least 1 word with a meaning. You have %1$d.</string>
+    <string name="quiz_add_words">Add words</string>
+
+    <!-- Spelling quiz -->
+    <string name="spelling_prompt">Type the English word for this meaning</string>
+    <string name="spelling_input_label">Word</string>
+    <string name="spelling_input_placeholder">Type the spelling</string>
+    <string name="spelling_submit">Submit</string>
+    <string name="spelling_example">Example · %1$s</string>
+    <string name="spelling_hint_show">Show a hint (first letter and length)</string>
+    <string name="spelling_hint_label">Hint</string>
+    <string name="spelling_hint_policy">Questions answered with a hint don\'t count toward your score</string>
+    <string name="quiz_hinted_correct">The spelling is right, but this question doesn\'t count because you used a hint.</string>
+
+    <!-- Wrong answer notes -->
+    <string name="wrong_notes_title">Missed words</string>
+    <string name="wrong_notes_scope_all">All decks</string>
+    <string name="wrong_notes_count">%1$d missed</string>
+    <string name="wrong_notes_empty">No missed words to review</string>
+    <string name="wrong_notes_empty_body">Words you miss in a quiz or mark “Review again” on a flashcard collect here.</string>
+    <string name="wrong_notes_entry_body">Collect the words you miss and review them together</string>
+    <string name="wrong_notes_badge_count">%1$d misses</string>
+    <string name="wrong_notes_last_at">Last missed %1$s</string>
+    <string name="wrong_notes_last_choice">Last answer: “%1$s”</string>
+    <string name="wrong_notes_last_choice_flashcard">Flashcard “Review again”</string>
+    <string name="wrong_notes_release">Done</string>
+    <string name="wrong_notes_clear_all">Clear all</string>
+    <string name="wrong_notes_clear_confirm_title">Clear the missed words?</string>
+    <string name="wrong_notes_clear_confirm_body_all">This clears all %1$d words waiting for review. Your total miss counts stay on record.</string>
+    <string name="wrong_notes_clear_confirm_body_deck">This clears all %2$d words waiting for review in “%1$s”. Your total miss counts stay on record.</string>
+
+    <!-- Focused review -->
+    <string name="wrong_review_title">Focused review</string>
+    <string name="wrong_review_start_count">Start focused review (%1$d questions)</string>
+    <string name="wrong_review_not_enough_title">You need a few more words</string>
+    <string name="wrong_review_not_enough_body">Focused review needs at least 4 words in total to build the choices. You have %1$d.</string>
+    <string name="wrong_review_empty_body">Once missed words collect here, you can start a focused review.</string>
+    <string name="wrong_review_result_title">Review results</string>
+    <string name="wrong_review_result_hint">Words you got right are cleared from the list, and the ones you missed got a new miss count.</string>
+    <string name="wrong_review_result_perfect">You got every missed word right!</string>
+    <string name="wrong_review_result_good">The words you missed are still on the list. Review them again.</string>
+    <string name="wrong_review_back">Back to the list</string>
+    <string name="wrong_review_retry">Review again</string>
+
+    <!-- Study stats -->
+    <string name="stats_title">Study stats</string>
+    <string name="stats_subtitle">Your recent study pace and accuracy</string>
+    <string name="stats_range_week">Last 7 days</string>
+    <string name="stats_range_month">Last 30 days</string>
+    <string name="stats_chart_title">Daily study</string>
+    <string name="stats_chart_body">Quiz questions answered plus flashcards viewed, added up per day</string>
+    <string name="stats_chart_max">Peak %1$d a day</string>
+    <string name="stats_chart_none">No records</string>
+    <string name="stats_overall_accuracy">Overall accuracy</string>
+    <string name="stats_recent_accuracy">7-day accuracy</string>
+    <string name="stats_accuracy_caption">%1$d / %2$d questions</string>
+    <string name="stats_percent">%1$d%%</string>
+    <string name="stats_streak">Day streak</string>
+    <string name="stats_streak_caption">Counting up to today</string>
+    <string name="stats_total_days">Study days</string>
+    <string name="stats_total_days_caption">Days with activity</string>
+    <string name="stats_days_value">%1$d days</string>
+    <string name="stats_deck_title">Memorized by deck</string>
+    <string name="stats_deck_progress">%1$d of %2$d memorized</string>
+    <string name="stats_empty_title">No study records yet</string>
+    <string name="stats_empty_body">Finish a quiz or a flashcard round and your daily study and accuracy will show up here.</string>
+    <string name="stats_entry_title">Study stats</string>
+    <string name="stats_entry_body">Finish a quiz or flashcards to build your study history</string>
+    <string name="stats_entry_summary">%1$d-day streak · %2$d%% accuracy</string>
+
+    <!-- CSV -->
+    <string name="csv_imported">Imported %1$d words</string>
+    <string name="csv_imported_with_skipped">Imported %1$d words and skipped %2$d</string>
+    <string name="csv_import_failed">Couldn\'t read the CSV file</string>
+    <string name="csv_exported">Exported to a CSV file</string>
+    <string name="csv_export_failed">Couldn\'t write the CSV file</string>
+    <string name="csv_export_file_name">%1$s.csv</string>
+
+    <!-- Notices -->
+    <string name="notice_deck_created">Created the “%1$s” deck</string>
+    <string name="notice_deck_renamed">Renamed the deck to “%1$s”</string>
+    <string name="notice_deck_deleted">Deleted the deck</string>
+    <string name="notice_word_saved">Saved “%1$s”</string>
+    <string name="notice_duplicate_word">“%1$s” is already in this deck</string>
+    <string name="notice_invalid_word">Enter both the word and its meaning</string>
+    <string name="notice_deck_empty">There are no words to study. Add some words first.</string>
+    <string name="notice_flashcard_finished">You\'ve been through every flashcard</string>
+    <string name="notice_wrong_released">Removed from missed words</string>
+    <string name="notice_wrong_cleared">Cleared %1$d words from the list</string>
+    <string name="notice_daily_review_finished">You\'ve finished today\'s review</string>
+    <string name="tts_unavailable">English pronunciation isn\'t available on this device</string>
+</resources>
