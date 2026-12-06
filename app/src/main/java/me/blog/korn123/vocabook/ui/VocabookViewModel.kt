@@ -11,11 +11,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.blog.korn123.vocabook.VocabookApplication
 import me.blog.korn123.vocabook.data.QuizInputModeStore
+import me.blog.korn123.vocabook.data.StudyStatsRepository
 import me.blog.korn123.vocabook.data.VocabookRepository
 import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.domain.ReviewResult
 import me.blog.korn123.vocabook.domain.ReviewScheduler
+import me.blog.korn123.vocabook.domain.StudyStats
 import me.blog.korn123.vocabook.domain.WrongAnswerRules
+import me.blog.korn123.vocabook.model.Deck
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
@@ -24,8 +27,10 @@ import me.blog.korn123.vocabook.model.QuizInputMode
 import me.blog.korn123.vocabook.model.QuizSession
 import me.blog.korn123.vocabook.model.QuizState
 import me.blog.korn123.vocabook.model.Screen
+import me.blog.korn123.vocabook.model.StudyLog
 import me.blog.korn123.vocabook.model.VocabookUiState
 import me.blog.korn123.vocabook.model.Word
+import me.blog.korn123.vocabook.model.WrongAnswer
 import me.blog.korn123.vocabook.model.WrongNote
 import me.blog.korn123.vocabook.model.WrongReviewState
 import java.time.ZoneId
@@ -35,6 +40,7 @@ class VocabookViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: VocabookRepository = (application as VocabookApplication).vocabookRepository,
     private val quizInputModeStore: QuizInputModeStore = (application as VocabookApplication).quizInputModeStore,
+    private val studyStatsRepository: StudyStatsRepository = (application as VocabookApplication).studyStatsRepository,
     private val random: Random = Random.Default,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
@@ -48,30 +54,36 @@ class VocabookViewModel @JvmOverloads constructor(
                 repository.observeDecks(),
                 repository.observeAllWords(),
                 repository.observeWrongAnswers(),
-            ) { decks, words, wrongAnswers -> Triple(decks, words, wrongAnswers) }
-                .collect { (decks, words, wrongAnswers) ->
+                studyStatsRepository.observeLogs(),
+            ) { decks, words, wrongAnswers, studyLogs ->
+                StudyData(decks = decks, words = words, wrongAnswers = wrongAnswers, studyLogs = studyLogs)
+            }
+                .collect { data ->
                     val summaries =
-                        decks.map { deck ->
-                            val deckWords = words.filter { it.deckId == deck.id }
+                        data.decks.map { deck ->
+                            val deckWords = data.words.filter { it.deckId == deck.id }
                             DeckSummary(
                                 deck = deck,
                                 wordCount = deckWords.size,
                                 memorizedCount = deckWords.count { it.isMemorized },
                             )
                         }
-                    val wordsById = words.associateBy { it.id }
+                    val wordsById = data.words.associateBy { it.id }
                     val wrongNotes =
                         WrongAnswerRules
-                            .order(wrongAnswers)
+                            .order(data.wrongAnswers)
                             .filter { it.isActive }
                             .mapNotNull { answer -> wordsById[answer.wordId]?.let { WrongNote(word = it, wrongAnswer = answer) } }
+                    val now = clock()
                     _uiState.update { state ->
                         state.copy(
                             decks = summaries,
-                            allWords = words,
+                            allWords = data.words,
                             wrongNotes = wrongNotes,
+                            studyLogs = data.studyLogs,
+                            stats = StudyStats.build(data.studyLogs, now, zoneId, state.statsRangeDays),
                             isLoading = false,
-                            reviewDueBefore = ReviewScheduler.startOfDay(clock(), zoneId),
+                            reviewDueBefore = ReviewScheduler.startOfDay(now, zoneId),
                             screen = state.screen.withoutDeletedDeck(summaries),
                         )
                     }
@@ -93,6 +105,35 @@ class VocabookViewModel @JvmOverloads constructor(
                 quiz = QuizState.Idle,
                 wrongReview = WrongReviewState.Idle,
             )
+        }
+    }
+
+    /** 학습 통계 대시보드를 엽니다. */
+    fun openStats() {
+        _uiState.update { state ->
+            state.copy(
+                screen = Screen.Stats,
+                flashcard = null,
+                quiz = QuizState.Idle,
+                wrongReview = WrongReviewState.Idle,
+            )
+        }
+    }
+
+    /** 대시보드 그래프 구간을 7일 / 30일로 바꿉니다. 원본 기록에서 바로 다시 계산합니다. */
+    fun setStatsRange(days: Int) {
+        if (days !in StudyStats.RANGE_OPTIONS) {
+            return
+        }
+        _uiState.update { state ->
+            if (state.statsRangeDays == days) {
+                state
+            } else {
+                state.copy(
+                    statsRangeDays = days,
+                    stats = StudyStats.build(state.studyLogs, clock(), zoneId, days),
+                )
+            }
         }
     }
 
@@ -123,6 +164,7 @@ class VocabookViewModel @JvmOverloads constructor(
                     is Screen.Quiz -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                     is Screen.WrongNotes -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                     Screen.DailyReview -> Screen.Home
+                    Screen.Stats -> Screen.Home
                 }
             state.copy(
                 screen = target,
@@ -304,8 +346,16 @@ class VocabookViewModel @JvmOverloads constructor(
             session.words.map { candidate ->
                 if (candidate.id == word.id) candidate.copy(isMemorized = memorized) else candidate
             }
+        val newlyMemorizedCount = session.newlyMemorizedCount + if (memorized && !word.isMemorized) 1 else 0
 
         if (session.isLast) {
+            // 판을 마쳤으니 그날 학습 기록에 "본 카드 수"와 "새로 외운 수"를 더합니다.
+            viewModelScope.launch {
+                studyStatsRepository.recordFlashcardSession(
+                    viewed = session.words.size,
+                    newlyMemorized = newlyMemorizedCount,
+                )
+            }
             _uiState.update { state ->
                 state.copy(
                     screen =
@@ -325,6 +375,7 @@ class VocabookViewModel @JvmOverloads constructor(
                             words = updatedWords,
                             index = session.index + 1,
                             showBack = false,
+                            newlyMemorizedCount = newlyMemorizedCount,
                         ),
                 )
             }
@@ -453,13 +504,24 @@ class VocabookViewModel @JvmOverloads constructor(
     }
 
     fun advanceQuiz() {
-        _uiState.update { state ->
-            val current = state.quiz as? QuizState.InProgress ?: return@update state
-            if (current.session.isLast) {
-                state.copy(quiz = QuizState.Finished(current.session))
-            } else {
-                state.copy(quiz = QuizState.InProgress(QuizEngine.advance(current.session)))
+        val current = _uiState.value.quiz as? QuizState.InProgress ?: return
+        val session = current.session
+        val isFinished = session.isLast
+        if (isFinished) {
+            // 한 판을 마쳤으니 그날 학습 기록에 푼 문제 수와 정답 수를 더합니다.
+            viewModelScope.launch {
+                studyStatsRepository.recordQuizSession(answered = session.total, correct = session.correctCount)
             }
+        }
+        _uiState.update { state ->
+            state.copy(
+                quiz =
+                    if (isFinished) {
+                        QuizState.Finished(session)
+                    } else {
+                        QuizState.InProgress(QuizEngine.advance(session))
+                    },
+            )
         }
     }
 
@@ -526,13 +588,23 @@ class VocabookViewModel @JvmOverloads constructor(
     }
 
     fun advanceWrongReview() {
-        _uiState.update { state ->
-            val current = state.wrongReview as? WrongReviewState.InProgress ?: return@update state
-            if (current.session.isLast) {
-                state.copy(wrongReview = WrongReviewState.Finished(current.session))
-            } else {
-                state.copy(wrongReview = WrongReviewState.InProgress(QuizEngine.advance(current.session)))
+        val current = _uiState.value.wrongReview as? WrongReviewState.InProgress ?: return
+        val session = current.session
+        val isFinished = session.isLast
+        if (isFinished) {
+            viewModelScope.launch {
+                studyStatsRepository.recordQuizSession(answered = session.total, correct = session.correctCount)
             }
+        }
+        _uiState.update { state ->
+            state.copy(
+                wrongReview =
+                    if (isFinished) {
+                        WrongReviewState.Finished(session)
+                    } else {
+                        WrongReviewState.InProgress(QuizEngine.advance(session))
+                    },
+            )
         }
     }
 
@@ -597,3 +669,11 @@ class VocabookViewModel @JvmOverloads constructor(
 /** 지워진 단어장의 상세 화면에 남아 있으면 홈으로 돌려보냅니다. */
 private fun Screen.withoutDeletedDeck(decks: List<DeckSummary>): Screen =
     if (this is Screen.DeckDetail && decks.none { it.deck.id == deckId }) Screen.Home else this
+
+/** 단어장·단어·오답·학습 기록을 한 번에 받아 상태를 만드는 데 쓰는 묶음입니다. */
+private data class StudyData(
+    val decks: List<Deck>,
+    val words: List<Word>,
+    val wrongAnswers: List<WrongAnswer>,
+    val studyLogs: List<StudyLog>,
+)

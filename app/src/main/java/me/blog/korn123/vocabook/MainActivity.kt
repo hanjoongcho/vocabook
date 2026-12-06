@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
                     onAdvanceQuiz = viewModel::advanceQuiz,
                     onRetryQuiz = viewModel::retryQuiz,
                     onOpenWrongNotes = viewModel::openWrongNotes,
+                    onOpenStats = viewModel::openStats,
+                    onStatsRangeChange = viewModel::setStatsRange,
                     onStartWrongReview = viewModel::startWrongReview,
                     onSelectWrongReviewChoice = viewModel::selectWrongReviewChoice,
                     onAdvanceWrongReview = viewModel::advanceWrongReview,
