@@ -70,6 +70,9 @@ configure<ApplicationExtension> {
     }
 
     testOptions {
+        // Robolectric 테스트가 values/·values-en/ 문자열 리소스를 실제로 읽도록 패키징된 리소스를 넣습니다.
+        // (로캘별 문구 선택 검증: LocalizedResourcesTest)
+        unitTests.isIncludeAndroidResources = true
         unitTests.all { test ->
             // Robolectric이 임시 파일을 쓰는 위치를 빌드 디렉터리로 옮겨
             // 작은 /tmp 볼륨에서 실패하지 않게 합니다.
