@@ -29,6 +29,25 @@ More detail on usage, rules, and internals lives in the [wiki](https://github.co
 - Releases ship as SemVer `v*` tags; pushing a tag makes GitHub Actions run the unit tests and a signed build, then attach the APK to the release. The minimum supported version is Android 8.0 (API 26).
 - To build yourself, open the repository in Android Studio and press `Run`, or make a debug APK with `./gradlew assembleDebug`.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="20%"><img src="./docs/images/en-01-home-top.png" height="420" alt="Home top - Your progress, Study stats, and Today's review cards"></td>
+    <td align="center" width="20%"><img src="./docs/images/en-02-home-decks.png" height="420" alt="Home bottom - Answer type, Study all words, Flashcards and Quiz, My decks"></td>
+    <td align="center" width="20%"><img src="./docs/images/en-03-deck-detail.png" height="420" alt="Deck detail - word and memorized counts, Flashcards and Quiz buttons, Missed words, Import/Export CSV, word cards with Review today"></td>
+    <td align="center" width="20%"><img src="./docs/images/en-04-flashcard-front.png" height="420" alt="Flashcard front - the word with a Play pronunciation button"></td>
+    <td align="center" width="20%"><img src="./docs/images/en-05-flashcard-back.png" height="420" alt="Flashcard back - meaning, example, memo, and Review again / Got it buttons"></td>
+  </tr>
+  <tr>
+    <td align="center" width="20%"><b>Home · Progress</b><br>Progress, study stats,<br>and today's review</td>
+    <td align="center" width="20%"><b>Home · Decks</b><br>Answer type and<br>study all words</td>
+    <td align="center" width="20%"><b>Deck detail</b><br>Flashcards, quiz, CSV,<br>and the word list</td>
+    <td align="center" width="20%"><b>Flashcard front</b><br>The word and<br>play pronunciation</td>
+    <td align="center" width="20%"><b>Flashcard back</b><br>Meaning, example, memo,<br>and got it / review again</td>
+  </tr>
+</table>
+
 ## Features
 
 Below is a summary. The full screen-by-screen guide is in the [Study Guide](https://github.com/hanjoongcho/vocabook/wiki/Study-Guide).

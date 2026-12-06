@@ -29,6 +29,25 @@
 - 릴리스는 SemVer `v*` 태그로 배포하고, 태그를 푸시하면 GitHub Actions가 단위 테스트·서명 APK 빌드를 거쳐 Release에 APK를 첨부합니다. 최소 지원 버전은 Android 8.0(API 26)입니다.
 - 직접 빌드하려면 Android Studio에서 저장소를 열고 `Run`을 실행하거나 `./gradlew assembleDebug`로 디버그 APK를 만듭니다.
 
+## 스크린샷
+
+<table>
+  <tr>
+    <td align="center" width="20%"><img src="./docs/images/ko-01-home-top.png" height="420" alt="홈 상단 - 내 학습 현황 진행률, 학습 통계, 오늘의 복습 카드"></td>
+    <td align="center" width="20%"><img src="./docs/images/ko-02-home-decks.png" height="420" alt="홈 하단 - 답 입력 방식 선택, 전체 단어로 공부, 플래시카드·4지선다 퀴즈, 내 단어장"></td>
+    <td align="center" width="20%"><img src="./docs/images/ko-03-deck-detail.png" height="420" alt="단어장 상세 - 단어 수·외운 수, 플래시카드·퀴즈 버튼, 오답 노트, CSV 가져오기·내보내기, 단어 카드와 오늘 복습"></td>
+    <td align="center" width="20%"><img src="./docs/images/ko-04-flashcard-front.png" height="420" alt="플래시카드 앞면 - 영단어와 발음 듣기 버튼"></td>
+    <td align="center" width="20%"><img src="./docs/images/ko-05-flashcard-back.png" height="420" alt="플래시카드 뒷면 - 뜻·예문·메모와 다시 볼래요·외웠어요 버튼"></td>
+  </tr>
+  <tr>
+    <td align="center" width="20%"><b>홈 · 학습 현황</b><br>진행률·학습 통계와<br>오늘의 복습</td>
+    <td align="center" width="20%"><b>홈 · 단어장</b><br>답 입력 방식과<br>전체 단어로 공부</td>
+    <td align="center" width="20%"><b>단어장 상세</b><br>플래시카드·퀴즈·CSV와<br>단어 목록</td>
+    <td align="center" width="20%"><b>플래시카드 앞면</b><br>영단어와<br>발음 듣기</td>
+    <td align="center" width="20%"><b>플래시카드 뒷면</b><br>뜻·예문·메모와<br>외웠어요·다시 볼래요</td>
+  </tr>
+</table>
+
 ## 주요 기능
 
 아래는 요약입니다. 화면별 사용법 전체는 [학습 가이드](https://github.com/hanjoongcho/vocabook/wiki/학습-가이드)에 있습니다.
