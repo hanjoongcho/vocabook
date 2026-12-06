@@ -30,6 +30,15 @@
     <string name="home_study_all_body">모든 단어장의 %1$d개 단어를 한 번에 복습해요</string>
     <string name="home_flashcard">플래시카드</string>
     <string name="home_quiz">4지선다 퀴즈</string>
+
+    <!-- 오늘의 복습 (SRS) -->
+    <string name="review_title">오늘의 복습</string>
+    <string name="review_due_count">오늘 복습할 단어 %1$d개</string>
+    <string name="review_empty">오늘 복습할 단어가 없어요</string>
+    <string name="review_empty_body">복습할 날이 되면 여기에서 알려 드려요. 지금은 플래시카드나 퀴즈로 학습해 보세요.</string>
+    <string name="review_start">복습 시작</string>
+    <string name="word_review_today">오늘 복습</string>
+    <string name="word_review_in_days">%1$d일 뒤 복습</string>
     <string name="home_deck_menu_rename">이름 변경</string>
     <string name="home_deck_menu_delete">단어장 삭제</string>
     <string name="home_deck_delete_confirm_title">단어장을 삭제할까요?</string>
@@ -164,5 +173,6 @@
     <string name="notice_flashcard_finished">플래시카드를 끝까지 봤어요</string>
     <string name="notice_wrong_released">오답 노트에서 해제했어요</string>
     <string name="notice_wrong_cleared">오답 노트에서 %1$d개를 비웠어요</string>
+    <string name="notice_daily_review_finished">오늘의 복습을 마쳤어요</string>
     <string name="tts_unavailable">이 기기에서 영어 발음을 재생할 수 없어요</string>
 </resources>

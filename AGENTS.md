@@ -30,9 +30,9 @@
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 | `app/build.gradle.kts` |
 | 네임스페이스 | `me.blog.korn123.vocabook` (`applicationId` 동일) | `app/build.gradle.kts` |
 | 버전 | `versionCode` 1 / `versionName` `0.0.1` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
-| 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` (버전 2), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
+| 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` (버전 3), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 77개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 95개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -60,6 +60,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 ├── domain/                    # Android 의존 없는 순수 Kotlin
 │   ├── CsvCodec.kt            # CSV 파서/포매터 (따옴표·줄바꿈·BOM·헤더 별칭)
 │   ├── QuizEngine.kt          # 4지선다·스펠링 문제 생성, 채점(힌트 포함), 다음 문제
+│   ├── ReviewScheduler.kt     # 복습 주기(SRS) 간격·숙련도·날짜 경계(ZoneId) 계산, 오늘 복습 대상 고르기
 │   ├── SpellingRules.kt       # 스펠링 정규화·채점, 첫 글자 힌트, 예문 속 정답 가리기
 │   └── WrongAnswerRules.kt    # 오답 기록·누적·해제, 정렬, 집중 복습 문제 고르기
 ├── data/
@@ -72,9 +73,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 │       ├── DeckDao.kt         # 단어장 CRUD
 │       ├── WordDao.kt         # 단어 CRUD·암기 상태·Flow 관찰
 │       ├── WrongAnswerDao.kt  # 오답 기록 조회·누적·해제
-│       └── VocabookDatabase.kt# @Database v2, MIGRATION_1_2, 첫 실행 샘플 단어장 시드
+│       └── VocabookDatabase.kt# @Database v3, MIGRATION_1_2·MIGRATION_2_3, 첫 실행 샘플 단어장 시드
 └── ui/
-    ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트 화면과 다이얼로그
+    ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트·오늘의 복습 화면과 다이얼로그
     ├── VocabookViewModel.kt   # 화면 상태(StateFlow)와 사용자 동작
     └── theme/Theme.kt         # Material 3 색·테마
 ```
@@ -85,7 +86,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 1. **`model/`과 `domain/`에는 `android`, `androidx` import를 넣지 않습니다.** 순수 Kotlin이어야 JVM 테스트가 빠르고, UI 없이 규칙을 검증할 수 있습니다.
 2. `model/`은 데이터와 화면 상태만 담고, 저장소나 Android API를 알지 못합니다. 사용자에게 보여 줄 문자열(리소스 id 포함)도 넣지 않습니다.
-3. `domain/`은 입력을 받아 결과를 돌려주는 규칙만 담습니다. `CsvCodec`은 `String` ↔ `CsvWordRow`, `QuizEngine`은 `List<Word>` → `List<QuizQuestion>`·채점된 `QuizSession`, `SpellingRules`는 `String` → 정규화된 철자·힌트·가려진 예문, `WrongAnswerRules`는 `WrongAnswer?` + 단어 id → 갱신된 `WrongAnswer`처럼 값만 주고받습니다. 화면에 보여 줄 날짜 형식 같은 표현도 `ui/`에 둡니다.
+3. `domain/`은 입력을 받아 결과를 돌려주는 규칙만 담습니다. `CsvCodec`은 `String` ↔ `CsvWordRow`, `QuizEngine`은 `List<Word>` → `List<QuizQuestion>`·채점된 `QuizSession`, `SpellingRules`는 `String` → 정규화된 철자·힌트·가려진 예문, `ReviewScheduler`는 `ReviewState` + `ReviewResult` + 현재 시각 → 다음 `ReviewState`, `WrongAnswerRules`는 `WrongAnswer?` + 단어 id → 갱신된 `WrongAnswer`처럼 값만 주고받습니다. 화면에 보여 줄 날짜 형식 같은 표현도 `ui/`에 둡니다.
 4. `data/`만 Room을 압니다. 화면은 `VocabookRepository` 인터페이스만 사용하고 DAO를 직접 호출하지 않습니다.
 5. `ui/`는 `VocabookUiState` 하나를 그리고, 사용자 동작은 `VocabookViewModel`의 함수로 올려 보냅니다. 화면에서 DB·파일을 직접 만지지 않습니다(SAF 입출력만 예외적으로 Compose에서 처리하고, CSV 변환은 `CsvCodec`·저장소에 맡깁니다).
 6. 모든 사용자 노출 문구는 `res/values/strings.xml`에 두고 `stringResource()`로 참조합니다. ViewModel과 model에는 한국어 문구를 하드코딩하지 않습니다.
@@ -93,9 +94,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 ---
 
-## 4. DB 스키마 (버전 2)
+## 4. DB 스키마 (버전 3)
 
-`vocabook.db` — `app/schemas/me.blog.korn123.vocabook.data.local.VocabookDatabase/`에 버전별 JSON(`1.json`, `2.json`)으로 내보냅니다.
+`vocabook.db` — `app/schemas/me.blog.korn123.vocabook.data.local.VocabookDatabase/`에 버전별 JSON(`1.json`, `2.json`, `3.json`)으로 내보냅니다.
 
 ### `decks`
 
@@ -118,8 +119,14 @@ app/src/main/java/me/blog/korn123/vocabook/
 | `is_memorized` | INTEGER NOT NULL | 0/1, 플래시카드 `외웠어요` 상태 |
 | `created_at` | INTEGER NOT NULL | 만든 시각 |
 | `updated_at` | INTEGER NOT NULL | 마지막 수정 시각 |
+| `next_review_at` | INTEGER NOT NULL DEFAULT 0 | 복습 예정일의 자정(epoch millis). `0` = 바로 복습 가능 |
+| `review_interval_days` | INTEGER NOT NULL DEFAULT 0 | 현재 복습 간격(일). `0` = 아직 평가 전 |
+| `mastery_level` | INTEGER NOT NULL DEFAULT 0 | 숙련도 단계(0~6). 간격 단계와 1:1 |
+| `last_reviewed_at` | INTEGER NOT NULL DEFAULT 0 | 마지막으로 평가한 시각(epoch millis) |
 
 - 인덱스: `index_words_deck_id`, `index_words_deck_id_term`(UNIQUE) — 같은 단어장 안에서 같은 철자의 단어는 한 번만 저장합니다.
+- 복습 일정은 `WordDao.getDue(dueBefore)`가 `next_review_at <= 오늘 자정`으로 걸러 냅니다. 오늘의 복습 플래시카드는 이 쿼리 결과(예정 시각이 이른 순서)를 씁니다.
+- 단어 내용을 수정해도 복습 일정(`next_review_at` 등)은 그대로 둡니다. 일정은 플래시카드·퀴즈 평가에서만 바뀝니다.
 - 처음 실행할 때 `SeedCallback`이 `기초 필수 영단어` 단어장과 샘플 10개를 넣습니다. 앱을 지웠다 다시 설치하지 않는 한 다시 넣지 않습니다.
 - 스키마를 바꾸면 버전을 올리고 `MIGRATION_n_n+1`을 추가한 뒤 `app/schemas`에 새 JSON을 함께 커밋합니다.
 
@@ -136,7 +143,11 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 - 인덱스: `index_wrong_answers_is_active` — 활성 오답만 세고 거릅니다.
 - 같은 단어를 또 틀리면 행을 새로 만들지 않고 `wrong_count`·`last_wrong_answer`·`last_wrong_at`만 갱신합니다(`WrongAnswerRules.record`).
+
+### 마이그레이션 이력
+
 - 버전 1 → 2: `MIGRATION_1_2`가 `wrong_answers`와 인덱스를 만들고 기존 단어장·단어는 그대로 둡니다. `WrongAnswerMigrationTest`가 버전 1 스키마를 만든 뒤 Room으로 열어 스키마 검증과 CASCADE를 확인합니다.
+- 버전 2 → 3: `MIGRATION_2_3`가 `words`에 `next_review_at`·`review_interval_days`·`mastery_level`·`last_reviewed_at`을 `DEFAULT 0`으로 더합니다. 기존 단어는 `next_review_at = 0`(바로 복습 가능)이 되어 첫 복습 대상이 되고, `ReviewMigrationTest`가 버전 2 스키마를 만든 뒤 Room으로 열어 스키마·기본값·`getDue` 쿼리·CASCADE를 확인합니다. `WrongAnswerMigrationTest`는 1 → 2 → 3 경로를 함께 검증합니다.
 
 ---
 
@@ -158,8 +169,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-- Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`).
-- 새 규칙(CSV·퀴즈·오답·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 77개입니다.
+- Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`).
+- 새 규칙(CSV·퀴즈·오답·복습 주기·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 95개입니다.
+- 복습 주기 규칙은 순수 JVM 테스트(`ReviewSchedulerTest`)로 간격·숙련도·`Asia/Seoul` 날짜 경계·오늘 복습 대상 필터링을 고정하고, 저장소 경로는 `ReviewRoomTest`가 실제 SQLite에서 확인합니다.
 - 퀴즈 입력 방식 저장은 SharedPreferences를 쓰므로 `QuizInputModeStoreTest`가 Robolectric으로 실제 저장·복원(deprecated 값 fallback 포함)을 확인합니다. 스펠링 규칙·힌트·예문 가리기는 순수 JVM 테스트(`SpellingRulesTest`)로 검증합니다.
 
 ---
@@ -182,3 +194,20 @@ app/src/main/java/me/blog/korn123/vocabook/
 - 스펠링 문제의 예문은 `SpellingRules.maskTermInExample()`로 정답 단어를 `___`로 가린 뒤 보여 주고, 정답 철자는 제출 후 피드백에서만 드러냅니다.
 - 정답/오답/힌트 미인정 피드백과 결과 화면(점수·정확도·재시도)은 두 방식이 같은 컴포저블을 쓰며, 결과 화면에는 힌트를 쓴 문제 수를 따로 안내합니다.
 - 오답 노트의 집중 복습은 지금은 4지선다로 고정입니다(오답 노트 화면에 방식 선택이 없음). 방식 선택을 복습에도 넓히려면 이슈로 먼저 제안합니다.
+
+---
+
+## 9. 복습 주기(SRS) · 오늘의 복습
+
+- 규칙은 `domain/ReviewScheduler.kt` 하나에 있습니다. `ReviewState`(`nextReviewAt`·`intervalDays`·`masteryLevel`·`lastReviewedAt`)와 `ReviewResult`(`Forgot`·`Hinted`·`Remembered`)를 받아 다음 `ReviewState`를 돌려주는 순수 함수 `schedule(current, result, now, zoneId)`가 중심입니다. 시간(`now: Long`)과 시간대(`ZoneId`, 기본 `ZoneId.systemDefault()`)를 인자로 받으므로 테스트는 `Asia/Seoul`을 고정해 검증합니다(`ReviewSchedulerTest`).
+- 간격 단계는 `INTERVAL_STEPS_DAYS = [1, 3, 7, 14, 30, 60]`일이고 `masteryLevel` 0~6과 1:1입니다.
+  - `외웠어요`·퀴즈 정답·집중 복습 정답 → `Remembered`: 숙련도 +1(최대 6), 그 단계의 간격으로 다음 복습일 지정.
+  - `다시 볼래요`·퀴즈 오답 → `Forgot`: 간격 1일, 숙련도 -1(0 아래로는 안 내려감).
+  - 스펠링에서 **힌트를 쓰고 맞힌 답** → `Hinted`: 점수에 넣지 않는 답이므로 숙련도는 그대로 두고 내일(1일) 다시 냅니다. 오답 노트에도 넣지 않습니다(§8 정책과 같음).
+  - 새 단어를 처음 평가하면 1일 간격, 즉 **다음날 복습**으로 시작합니다.
+- 날짜 경계는 기기 시간대의 **자정**입니다. `next_review_at`에는 복습 예정일의 자정(epoch millis)을 저장하고, `isDue`는 `next_review_at <= 오늘 자정`으로 판단합니다. 그래서 23시 59분에 외워도 다음 복습일은 내일 자정이고, 예정일이 지난 단어는 하루가 지나도 계속 오늘의 복습 대상으로 남습니다. 날짜 계산은 `LocalDate.plusDays()` + `atStartOfDay(zoneId)`로 해 DST가 있는 시간대도 어긋나지 않습니다.
+- `next_review_at = 0`은 “바로 복습 가능”입니다. 마이그레이션된 기존 단어와 새로 추가·가져온 단어가 여기에 해당해 첫 오늘의 복습 대상이 됩니다.
+- `VocabookUiState.reviewDueBefore`가 오늘 자정을 들고 있고, `dueReviewWords`/`dueReviewCount`가 그 기준으로 단어를 거릅니다. `VocabookViewModel.refreshReviewWindow()`가 앱이 화면을 처음 그릴 때 기준일을 다시 잡습니다.
+- 홈의 **오늘의 복습** 카드는 `오늘 복습할 단어 N개`와 `복습 시작` 버튼을 보여 주고, 0개면 `오늘 복습할 단어가 없어요`를 보여 줍니다. `복습 시작`은 `VocabookRepository.dueWords(오늘 자정)`로 예정 시각이 이른 순서의 플래시카드(`Screen.DailyReview`, `FlashcardSession.reviewMode = true`)를 엽니다. 평가할 때마다 `recordReview()`가 일정을 갱신하고, 마지막 카드 뒤에는 홈으로 돌아갑니다.
+- 플래시카드·4지선다·스펠링·집중 복습의 평가는 모두 `VocabookRepository.recordReview(wordId, result)`를 거칩니다. 일정을 직접 만지지 말고 이 함수를 쓰세요.
+- 단어장 상세의 단어 행은 `ReviewScheduler.daysUntilReview()`로 `오늘 복습` / `N일 뒤 복습`을 표시합니다.
