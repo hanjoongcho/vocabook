@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
@@ -57,6 +59,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +87,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -95,9 +99,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.blog.korn123.vocabook.R
 import me.blog.korn123.vocabook.domain.QuizEngine
+import me.blog.korn123.vocabook.domain.SpellingRules
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
+import me.blog.korn123.vocabook.model.QuizAnswerOutcome
+import me.blog.korn123.vocabook.model.QuizInputMode
+import me.blog.korn123.vocabook.model.QuizQuestion
 import me.blog.korn123.vocabook.model.QuizSession
 import me.blog.korn123.vocabook.model.QuizState
 import me.blog.korn123.vocabook.model.Screen
@@ -131,6 +139,9 @@ fun VocabookApp(
     onMarkFlashcard: (Boolean) -> Unit,
     onStartQuiz: (Long?) -> Unit,
     onSelectQuizChoice: (Int) -> Unit,
+    onSubmitQuizSpelling: (String) -> Unit,
+    onUseQuizHint: () -> Unit,
+    onQuizInputModeChange: (QuizInputMode) -> Unit,
     onAdvanceQuiz: () -> Unit,
     onRetryQuiz: () -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
@@ -179,6 +190,7 @@ fun VocabookApp(
                         onDeleteDeck = onDeleteDeck,
                         onStartFlashcard = onStartFlashcard,
                         onStartQuiz = onStartQuiz,
+                        onQuizInputModeChange = onQuizInputModeChange,
                         onOpenWrongNotes = onOpenWrongNotes,
                     )
 
@@ -197,6 +209,7 @@ fun VocabookApp(
                             onToggleMemorized = onToggleMemorized,
                             onStartFlashcard = onStartFlashcard,
                             onStartQuiz = onStartQuiz,
+                            onQuizInputModeChange = onQuizInputModeChange,
                             onOpenWrongNotes = onOpenWrongNotes,
                             onImportCsv = onImportCsv,
                             onBuildCsv = onBuildCsv,
@@ -229,6 +242,8 @@ fun VocabookApp(
                         onGoHome = onGoHome,
                         onOpenDeck = onOpenDeck,
                         onSelectChoice = onSelectQuizChoice,
+                        onSubmitSpelling = onSubmitQuizSpelling,
+                        onUseHint = onUseQuizHint,
                         onAdvance = onAdvanceQuiz,
                         onRetry = onRetryQuiz,
                         onStartQuiz = onStartQuiz,
@@ -349,6 +364,7 @@ private fun HomeScreen(
     onDeleteDeck: (Long) -> Unit,
     onStartFlashcard: (Long?) -> Unit,
     onStartQuiz: (Long?) -> Unit,
+    onQuizInputModeChange: (QuizInputMode) -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -419,6 +435,12 @@ private fun HomeScreen(
                     )
                 }
                 item {
+                    QuizModeSelector(
+                        mode = state.quizInputMode,
+                        onModeChange = onQuizInputModeChange,
+                    )
+                }
+                item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         StudyCard(
                             modifier = Modifier.weight(1f),
@@ -429,7 +451,14 @@ private fun HomeScreen(
                         StudyCard(
                             modifier = Modifier.weight(1f),
                             icon = { Icon(Icons.Filled.Quiz, contentDescription = null) },
-                            label = stringResource(R.string.home_quiz),
+                            label =
+                                stringResource(
+                                    if (state.quizInputMode == QuizInputMode.Spelling) {
+                                        R.string.quiz_mode_spelling_card
+                                    } else {
+                                        R.string.home_quiz
+                                    },
+                                ),
                             onClick = { onStartQuiz(null) },
                         )
                     }
@@ -708,6 +737,59 @@ private fun StudyCard(
     }
 }
 
+/** 퀴즈 답 입력 방식을 고르는 칩입니다. 선택은 SharedPreferences에 저장되어 다음 판에도 유지됩니다. */
+@Composable
+private fun QuizModeSelector(
+    mode: QuizInputMode,
+    onModeChange: (QuizInputMode) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = stringResource(R.string.quiz_mode_label),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuizModeChip(
+                label = stringResource(R.string.quiz_mode_multiple_choice),
+                selected = mode == QuizInputMode.MultipleChoice,
+                onClick = { onModeChange(QuizInputMode.MultipleChoice) },
+            )
+            QuizModeChip(
+                label = stringResource(R.string.quiz_mode_spelling),
+                selected = mode == QuizInputMode.Spelling,
+                onClick = { onModeChange(QuizInputMode.Spelling) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.QuizModeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.weight(1f),
+        leadingIcon =
+            if (selected) {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            } else {
+                null
+            },
+    )
+}
+
 /** 홈·단어장 상세에서 오답 노트로 들어가는 카드입니다. */
 @Composable
 private fun WrongNotesEntryCard(
@@ -779,6 +861,7 @@ private fun DeckDetailScreen(
     onToggleMemorized: (Word) -> Unit,
     onStartFlashcard: (Long?) -> Unit,
     onStartQuiz: (Long?) -> Unit,
+    onQuizInputModeChange: (QuizInputMode) -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
     onImportCsv: (Long, String) -> Unit,
     onBuildCsv: suspend (Long?) -> String,
@@ -888,28 +971,43 @@ private fun DeckDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { onStartFlashcard(deckId) },
-                            modifier = Modifier.weight(1f),
-                            enabled = words.isNotEmpty(),
-                        ) {
-                            Icon(Icons.Filled.Style, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.home_flashcard))
-                        }
-                        Button(
-                            onClick = { onStartQuiz(deckId) },
-                            modifier = Modifier.weight(1f),
-                            enabled = words.isNotEmpty(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary,
-                            ),
-                        ) {
-                            Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.home_quiz))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        QuizModeSelector(
+                            mode = state.quizInputMode,
+                            onModeChange = onQuizInputModeChange,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = { onStartFlashcard(deckId) },
+                                modifier = Modifier.weight(1f),
+                                enabled = words.isNotEmpty(),
+                            ) {
+                                Icon(Icons.Filled.Style, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.home_flashcard))
+                            }
+                            Button(
+                                onClick = { onStartQuiz(deckId) },
+                                modifier = Modifier.weight(1f),
+                                enabled = words.isNotEmpty(),
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondary,
+                                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                                    ),
+                            ) {
+                                Icon(Icons.Filled.Quiz, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    stringResource(
+                                        if (state.quizInputMode == QuizInputMode.Spelling) {
+                                            R.string.quiz_mode_spelling_card
+                                        } else {
+                                            R.string.home_quiz
+                                        },
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
@@ -1430,13 +1528,23 @@ private fun QuizScreen(
     onGoHome: () -> Unit,
     onOpenDeck: (Long) -> Unit,
     onSelectChoice: (Int) -> Unit,
+    onSubmitSpelling: (String) -> Unit,
+    onUseHint: () -> Unit,
     onAdvance: () -> Unit,
     onRetry: () -> Unit,
     onStartQuiz: (Long?) -> Unit,
 ) {
     val deckId = (state.screen as? Screen.Quiz)?.deckId
     when (quiz) {
-        is QuizState.InProgress -> QuizPlayScreen(session = quiz.session, onBack = onBack, onSelectChoice = onSelectChoice, onAdvance = onAdvance)
+        is QuizState.InProgress ->
+            QuizPlayScreen(
+                session = quiz.session,
+                onBack = onBack,
+                onSelectChoice = onSelectChoice,
+                onSubmitSpelling = onSubmitSpelling,
+                onUseHint = onUseHint,
+                onAdvance = onAdvance,
+            )
         is QuizState.Finished ->
             QuizResultScreen(
                 session = quiz.session,
@@ -1446,6 +1554,7 @@ private fun QuizScreen(
         is QuizState.NotEnoughWords ->
             QuizNotEnoughScreen(
                 available = quiz.available,
+                inputMode = quiz.inputMode,
                 onBack = onBack,
                 onGoHome = onGoHome,
                 onAddWords = {
@@ -1476,6 +1585,8 @@ private fun QuizPlayScreen(
     onAdvance: () -> Unit,
     title: String? = null,
     accentColor: Color = MaterialTheme.colorScheme.secondary,
+    onSubmitSpelling: (String) -> Unit = {},
+    onUseHint: () -> Unit = {},
 ) {
     val question = session.current
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1502,115 +1613,293 @@ private fun QuizPlayScreen(
                     .padding(horizontal = 20.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                shape = RoundedCornerShape(20.dp),
+            when (session.inputMode) {
+                QuizInputMode.MultipleChoice -> {
+                    QuizPromptCard(
+                        prompt = stringResource(R.string.quiz_prompt),
+                        main = question.term,
+                    )
+                    MultipleChoiceChoices(
+                        session = session,
+                        question = question,
+                        onSelectChoice = onSelectChoice,
+                    )
+                }
+
+                QuizInputMode.Spelling ->
+                    SpellingAnswerSection(
+                        session = session,
+                        question = question,
+                        onSubmit = onSubmitSpelling,
+                        onUseHint = onUseHint,
+                    )
+            }
+
+            QuizFeedback(
+                session = session,
+                question = question,
+                onAdvance = onAdvance,
+            )
+        }
+    }
+}
+
+/** 퀴즈 문제 카드입니다. 4지선다는 영단어를, 스펠링은 뜻과 가려 둔 예문을 보여 줍니다. */
+@Composable
+private fun QuizPromptCard(
+    prompt: String,
+    main: String,
+    example: String = "",
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 28.dp, horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = prompt,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = main,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            if (example.isNotBlank()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.spelling_example, example),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MultipleChoiceChoices(
+    session: QuizSession,
+    question: QuizQuestion,
+    onSelectChoice: (Int) -> Unit,
+) {
+    question.choices.forEachIndexed { index, choice ->
+        val isCorrectChoice = index == question.correctIndex
+        val isSelected = index == session.selectedIndex
+        val containerColor =
+            when {
+                !session.isAnswered -> MaterialTheme.colorScheme.surface
+                isCorrectChoice -> CorrectContainer
+                isSelected -> WrongContainer
+                else -> MaterialTheme.colorScheme.surface
+            }
+        val borderColor =
+            when {
+                !session.isAnswered -> MaterialTheme.colorScheme.outlineVariant
+                isCorrectChoice -> CorrectGreen
+                isSelected -> WrongRed
+                else -> MaterialTheme.colorScheme.outlineVariant
+            }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { if (!session.isAnswered) onSelectChoice(index) },
+            colors = CardDefaults.cardColors(containerColor = containerColor),
+            border = BorderStroke(1.dp, borderColor),
+            shape = RoundedCornerShape(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp, horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = stringResource(R.string.quiz_prompt),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = question.term,
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
-
-            question.choices.forEachIndexed { index, choice ->
-                val isCorrectChoice = index == question.correctIndex
-                val isSelected = index == session.selectedIndex
-                val containerColor =
-                    when {
-                        !session.isAnswered -> MaterialTheme.colorScheme.surface
-                        isCorrectChoice -> CorrectContainer
-                        isSelected -> WrongContainer
-                        else -> MaterialTheme.colorScheme.surface
-                    }
-                val borderColor =
-                    when {
-                        !session.isAnswered -> MaterialTheme.colorScheme.outlineVariant
-                        isCorrectChoice -> CorrectGreen
-                        isSelected -> WrongRed
-                        else -> MaterialTheme.colorScheme.outlineVariant
-                    }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { if (!session.isAnswered) onSelectChoice(index) },
-                    colors = CardDefaults.cardColors(containerColor = containerColor),
-                    border = BorderStroke(1.dp, borderColor),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = choice,
-                            style = MaterialTheme.typography.titleSmall,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (session.isAnswered && isCorrectChoice) {
-                            Icon(Icons.Filled.Check, contentDescription = null, tint = CorrectGreen)
-                        } else if (session.isAnswered && isSelected) {
-                            Icon(Icons.Filled.Close, contentDescription = null, tint = WrongRed)
-                        }
-                    }
-                }
-            }
-
-            if (session.isAnswered) {
-                val correct = session.selectedIndex == question.correctIndex
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (correct) CorrectContainer else WrongContainer,
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                ) {
-                    Text(
-                        text =
-                            if (correct) {
-                                stringResource(R.string.quiz_correct)
-                            } else {
-                                stringResource(R.string.quiz_wrong, question.choices[question.correctIndex])
-                            },
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (correct) CorrectGreen else WrongRed,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-
-                Button(
-                    onClick = onAdvance,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors =
-                        ButtonDefaults.buttonColors(
-                            containerColor = if (correct) CorrectGreen else MaterialTheme.colorScheme.primary,
-                        ),
-                ) {
-                    Text(
-                        stringResource(
-                            if (session.isLast) R.string.quiz_see_result else R.string.quiz_next,
-                        ),
-                    )
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    text = choice,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                if (session.isAnswered && isCorrectChoice) {
+                    Icon(Icons.Filled.Check, contentDescription = null, tint = CorrectGreen)
+                } else if (session.isAnswered && isSelected) {
+                    Icon(Icons.Filled.Close, contentDescription = null, tint = WrongRed)
                 }
             }
         }
+    }
+}
+
+/**
+ * 스펠링 답 입력 영역입니다. 뜻을 보고 철자를 입력해 `ImeAction.Done`이나 `제출` 버튼으로 냅니다.
+ * 힌트를 보면 그 문제는 점수에 들어가지 않는다는 안내를 함께 보여 줍니다.
+ */
+@Composable
+private fun SpellingAnswerSection(
+    session: QuizSession,
+    question: QuizQuestion,
+    onSubmit: (String) -> Unit,
+    onUseHint: () -> Unit,
+) {
+    var typed by remember(session.index) { mutableStateOf("") }
+    val answered = session.isAnswered
+    val shownText = session.typedAnswer ?: typed
+    val canSubmit = !answered && typed.isNotBlank()
+
+    QuizPromptCard(
+        prompt = stringResource(R.string.spelling_prompt),
+        main = question.meaning,
+        example = question.example,
+    )
+
+    OutlinedTextField(
+        value = shownText,
+        onValueChange = { value -> if (!answered) typed = value },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.spelling_input_label)) },
+        placeholder = { Text(stringResource(R.string.spelling_input_placeholder)) },
+        singleLine = true,
+        enabled = !answered,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { if (canSubmit) onSubmit(typed) }),
+    )
+
+    if (session.hinted) {
+        SpellingHintCard(term = question.term, showPolicy = !answered)
+    } else if (!answered) {
+        OutlinedButton(
+            onClick = onUseHint,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Filled.Lightbulb, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.spelling_hint_show))
+        }
+        Text(
+            text = stringResource(R.string.spelling_hint_policy),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    if (!answered) {
+        Button(
+            onClick = { if (canSubmit) onSubmit(typed) },
+            enabled = canSubmit,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.spelling_submit))
+        }
+    }
+}
+
+/** 첫 글자와 글자 수만 보여 주는 힌트 카드입니다. */
+@Composable
+private fun SpellingHintCard(
+    term: String,
+    showPolicy: Boolean,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.spelling_hint_label),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = SpellingRules.hint(term),
+                style = MaterialTheme.typography.titleMedium,
+                fontFamily = FontFamily.Monospace,
+            )
+            if (showPolicy) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.spelling_hint_policy),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** 제출한 답의 정답/오답/힌트 미인정 피드백과 다음 문제 버튼입니다. */
+@Composable
+private fun QuizFeedback(
+    session: QuizSession,
+    question: QuizQuestion,
+    onAdvance: () -> Unit,
+) {
+    val outcome = QuizEngine.outcome(session, question) ?: return
+    val containerColor =
+        when (outcome) {
+            QuizAnswerOutcome.Correct -> CorrectContainer
+            QuizAnswerOutcome.HintedCorrect -> MaterialTheme.colorScheme.tertiaryContainer
+            QuizAnswerOutcome.Wrong -> WrongContainer
+        }
+    val contentColor =
+        when (outcome) {
+            QuizAnswerOutcome.Correct -> CorrectGreen
+            QuizAnswerOutcome.HintedCorrect -> MaterialTheme.colorScheme.onTertiaryContainer
+            QuizAnswerOutcome.Wrong -> WrongRed
+        }
+    val message =
+        when (outcome) {
+            QuizAnswerOutcome.Correct -> stringResource(R.string.quiz_correct)
+            QuizAnswerOutcome.HintedCorrect -> stringResource(R.string.quiz_hinted_correct)
+            QuizAnswerOutcome.Wrong ->
+                stringResource(
+                    R.string.quiz_wrong,
+                    if (session.inputMode == QuizInputMode.Spelling) {
+                        question.term
+                    } else {
+                        question.choices.getOrElse(question.correctIndex) { "" }
+                    },
+                )
+        }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        shape = RoundedCornerShape(14.dp),
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = contentColor,
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+
+    Button(
+        onClick = onAdvance,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = if (outcome == QuizAnswerOutcome.Correct) CorrectGreen else MaterialTheme.colorScheme.primary,
+            ),
+    ) {
+        Text(
+            stringResource(
+                if (session.isLast) R.string.quiz_see_result else R.string.quiz_next,
+            ),
+        )
+        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -1661,10 +1950,10 @@ private fun QuizResultScreen(
                 Text(
                     text =
                         stringResource(
-                            if (session.correctCount == session.total) {
-                                R.string.quiz_result_perfect
-                            } else {
-                                R.string.quiz_result_good
+                            when {
+                                session.correctCount == session.total -> R.string.quiz_result_perfect
+                                session.correctCount + session.hintedCount == session.total -> R.string.quiz_result_hinted_only
+                                else -> R.string.quiz_result_good
                             },
                         ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -1672,6 +1961,15 @@ private fun QuizResultScreen(
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
+        }
+        if (session.hintedCount > 0) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.quiz_result_hint_note, session.hintedCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
         if (session.correctCount < session.total) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -1707,6 +2005,7 @@ private fun QuizNotEnoughScreen(
     onBack: () -> Unit,
     onGoHome: () -> Unit,
     onAddWords: () -> Unit,
+    inputMode: QuizInputMode = QuizInputMode.MultipleChoice,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
@@ -1736,7 +2035,15 @@ private fun QuizNotEnoughScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.quiz_not_enough_body, available),
+                text =
+                    stringResource(
+                        if (inputMode == QuizInputMode.Spelling) {
+                            R.string.quiz_not_enough_body_spelling
+                        } else {
+                            R.string.quiz_not_enough_body
+                        },
+                        available,
+                    ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,

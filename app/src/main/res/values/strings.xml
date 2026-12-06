@@ -79,7 +79,11 @@
     <string name="flashcard_progress">%1$d / %2$d</string>
 
     <!-- 퀴즈 -->
-    <string name="quiz_title">4지선다 퀴즈</string>
+    <string name="quiz_title">퀴즈</string>
+    <string name="quiz_mode_label">답 입력 방식</string>
+    <string name="quiz_mode_multiple_choice">4지선다</string>
+    <string name="quiz_mode_spelling">스펠링 입력</string>
+    <string name="quiz_mode_spelling_card">스펠링 퀴즈</string>
     <string name="quiz_prompt">뜻을 고르세요</string>
     <string name="quiz_progress">%1$d / %2$d</string>
     <string name="quiz_correct">정답이에요!</string>
@@ -91,11 +95,25 @@
     <string name="quiz_result_accuracy">정확도 %1$d%%</string>
     <string name="quiz_result_perfect">완벽해요! 모든 단어를 외웠네요.</string>
     <string name="quiz_result_good">좋아요! 조금만 더 복습해 볼까요?</string>
+    <string name="quiz_result_hinted_only">철자는 모두 맞혔어요. 다음엔 힌트 없이 풀어 볼까요?</string>
+    <string name="quiz_result_hint_note">힌트를 쓴 %1$d문제는 점수에 들어가지 않았어요</string>
     <string name="quiz_result_retry_hint">틀린 단어는 플래시카드로 다시 보고, ‘다시 볼래요’로 표시해 두세요.</string>
     <string name="quiz_retry">다시 풀기</string>
     <string name="quiz_not_enough_title">단어가 조금 더 필요해요</string>
     <string name="quiz_not_enough_body">4지선다 보기를 만들려면 단어가 4개 이상 있어야 해요. 지금은 %1$d개예요.</string>
+    <string name="quiz_not_enough_body_spelling">스펠링 퀴즈를 내려면 뜻이 있는 단어가 1개 이상 있어야 해요. 지금은 %1$d개예요.</string>
     <string name="quiz_add_words">단어 추가하기</string>
+
+    <!-- 스펠링 입력 퀴즈 -->
+    <string name="spelling_prompt">뜻에 맞는 영단어를 입력하세요</string>
+    <string name="spelling_input_label">영단어</string>
+    <string name="spelling_input_placeholder">철자를 입력하세요</string>
+    <string name="spelling_submit">제출</string>
+    <string name="spelling_example">예문 · %1$s</string>
+    <string name="spelling_hint_show">힌트 보기 (첫 글자와 글자 수)</string>
+    <string name="spelling_hint_label">힌트</string>
+    <string name="spelling_hint_policy">힌트를 쓰면 이 문제는 점수에 들어가지 않아요</string>
+    <string name="quiz_hinted_correct">철자는 맞았어요. 힌트를 써서 이 문제는 점수에 들어가지 않아요.</string>
 
     <!-- 오답 노트 -->
     <string name="wrong_notes_title">오답 노트</string>
