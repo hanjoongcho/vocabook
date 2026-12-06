@@ -2,6 +2,8 @@ package me.blog.korn123.vocabook
 
 import android.app.Application
 import me.blog.korn123.vocabook.data.DefaultVocabookRepository
+import me.blog.korn123.vocabook.data.QuizInputModeStore
+import me.blog.korn123.vocabook.data.SharedPreferencesQuizInputModeStore
 import me.blog.korn123.vocabook.data.VocabookRepository
 import me.blog.korn123.vocabook.data.local.VocabookDatabase
 
@@ -16,4 +18,7 @@ class VocabookApplication : Application() {
             wrongAnswerDao = VocabookDatabase.getInstance(this).wrongAnswerDao(),
         )
     }
+
+    /** 퀴즈 답 입력 방식(4지선다·스펠링) 선택을 기억하는 저장소입니다. */
+    val quizInputModeStore: QuizInputModeStore by lazy { SharedPreferencesQuizInputModeStore(this) }
 }

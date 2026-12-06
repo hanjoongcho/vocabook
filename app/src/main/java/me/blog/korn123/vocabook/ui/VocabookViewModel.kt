@@ -10,12 +10,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.blog.korn123.vocabook.VocabookApplication
+import me.blog.korn123.vocabook.data.QuizInputModeStore
 import me.blog.korn123.vocabook.data.VocabookRepository
 import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.domain.WrongAnswerRules
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
+import me.blog.korn123.vocabook.model.QuizInputMode
 import me.blog.korn123.vocabook.model.QuizSession
 import me.blog.korn123.vocabook.model.QuizState
 import me.blog.korn123.vocabook.model.Screen
@@ -28,9 +30,10 @@ import kotlin.random.Random
 class VocabookViewModel @JvmOverloads constructor(
     application: Application,
     private val repository: VocabookRepository = (application as VocabookApplication).vocabookRepository,
+    private val quizInputModeStore: QuizInputModeStore = (application as VocabookApplication).quizInputModeStore,
     private val random: Random = Random.Default,
 ) : AndroidViewModel(application) {
-    private val _uiState = MutableStateFlow(VocabookUiState())
+    private val _uiState = MutableStateFlow(VocabookUiState(quizInputMode = quizInputModeStore.load()))
     val uiState: StateFlow<VocabookUiState> = _uiState.asStateFlow()
 
     init {
@@ -275,18 +278,43 @@ class VocabookViewModel @JvmOverloads constructor(
 
     // -------------------------------------------------------------------- 퀴즈
 
+    /**
+     * 다음 퀴즈의 답 입력 방식을 바꾸고 기기에 저장합니다. 다음 판에도 그 선택이 유지됩니다.
+     */
+    fun setQuizInputMode(mode: QuizInputMode) {
+        if (_uiState.value.quizInputMode == mode) {
+            return
+        }
+        quizInputModeStore.save(mode)
+        _uiState.update { it.copy(quizInputMode = mode) }
+    }
+
     fun startQuiz(deckId: Long?) {
         viewModelScope.launch {
             val words = repository.wordsFor(deckId)
             val state = _uiState.value
+            val mode = state.quizInputMode
             val deckName = deckId?.let { state.summaryOf(it)?.deck?.name }
-            when (val result = QuizEngine.buildQuiz(words, random = random)) {
+            val result =
+                when (mode) {
+                    QuizInputMode.MultipleChoice -> QuizEngine.buildQuiz(words, random = random)
+                    QuizInputMode.Spelling -> QuizEngine.buildSpellingQuiz(words, random = random)
+                }
+            when (result) {
                 is QuizEngine.BuildResult.Ready ->
                     _uiState.update {
                         it.copy(
                             screen = Screen.Quiz(deckId),
                             flashcard = null,
-                            quiz = QuizState.InProgress(QuizSession(deckId = deckId, deckName = deckName, questions = result.questions)),
+                            quiz =
+                                QuizState.InProgress(
+                                    QuizSession(
+                                        deckId = deckId,
+                                        deckName = deckName,
+                                        questions = result.questions,
+                                        inputMode = mode,
+                                    ),
+                                ),
                         )
                     }
                 is QuizEngine.BuildResult.NotEnoughWords ->
@@ -294,7 +322,7 @@ class VocabookViewModel @JvmOverloads constructor(
                         it.copy(
                             screen = Screen.Quiz(deckId),
                             flashcard = null,
-                            quiz = QuizState.NotEnoughWords(result.available),
+                            quiz = QuizState.NotEnoughWords(available = result.available, inputMode = mode),
                         )
                     }
             }
@@ -305,7 +333,7 @@ class VocabookViewModel @JvmOverloads constructor(
         val snapshot = _uiState.value
         val current = snapshot.quiz as? QuizState.InProgress ?: return
         val session = current.session
-        if (session.isAnswered) {
+        if (session.inputMode != QuizInputMode.MultipleChoice || session.isAnswered) {
             return
         }
         val question = session.current
@@ -317,6 +345,36 @@ class VocabookViewModel @JvmOverloads constructor(
         if (!QuizEngine.isCorrect(question, index)) {
             val chosen = question.choices.getOrNull(index).orEmpty()
             viewModelScope.launch { repository.recordWrongAnswer(question.wordId, chosen) }
+        }
+    }
+
+    /**
+     * 스펠링 문제에 답을 제출합니다. 틀리면 오답 노트에 기록하고,
+     * 힌트를 쓰고 맞힌 답은 점수에 넣지 않으며 오답으로도 보지 않습니다.
+     */
+    fun submitQuizSpelling(input: String) {
+        val snapshot = _uiState.value
+        val current = snapshot.quiz as? QuizState.InProgress ?: return
+        val session = current.session
+        if (session.inputMode != QuizInputMode.Spelling || session.isAnswered) {
+            return
+        }
+        val answered = QuizEngine.submitSpelling(session, input)
+        if (answered == session) {
+            return
+        }
+        _uiState.update { it.copy(quiz = QuizState.InProgress(answered)) }
+        if (!QuizEngine.isSpellingCorrect(session.current, input)) {
+            viewModelScope.launch { repository.recordWrongAnswer(session.current.wordId, input.trim()) }
+        }
+    }
+
+    /** 지금 스펠링 문제의 힌트(첫 글자와 글자 수)를 보여 줍니다. */
+    fun useQuizHint() {
+        _uiState.update { state ->
+            val current = state.quiz as? QuizState.InProgress ?: return@update state
+            val hinted = QuizEngine.useHint(current.session)
+            if (hinted == current.session) state else state.copy(quiz = QuizState.InProgress(hinted))
         }
     }
 
