@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
  * 버전 1 DB를 올릴 때 `MIGRATION_1_2`가 `wrong_answers` 테이블을 만들고
  * 기존 단어장·단어를 그대로 두는지 확인합니다.
  *
- * 지금 DB 버전은 3이므로 `MIGRATION_2_3`도 함께 넘겨 1 → 2 → 3 경로를 엽니다.
+ * 지금 DB 버전은 4이므로 `MIGRATION_2_3`·`MIGRATION_3_4`도 함께 넘겨 1 → 2 → 3 → 4 경로를 엽니다.
  * 버전 1 스키마는 `app/schemas/.../1.json`의 CREATE 문을 그대로 씁니다.
  * 마이그레이션 뒤에는 Room이 스키마를 검증하므로, 컬럼이나 인덱스가 어긋나면 여기서 실패합니다.
  */
@@ -48,7 +48,11 @@ class WrongAnswerMigrationTest {
             val database =
                 Room
                     .databaseBuilder(context, VocabookDatabase::class.java, databaseName)
-                    .addMigrations(VocabookDatabase.MIGRATION_1_2, VocabookDatabase.MIGRATION_2_3)
+                    .addMigrations(
+                        VocabookDatabase.MIGRATION_1_2,
+                        VocabookDatabase.MIGRATION_2_3,
+                        VocabookDatabase.MIGRATION_3_4,
+                    )
                     .allowMainThreadQueries()
                     .build()
             try {
