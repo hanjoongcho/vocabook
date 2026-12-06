@@ -29,10 +29,10 @@
 | 빌드 | AGP 9.4.1, Gradle 9.6.0, JDK 17 | `gradle/wrapper/gradle-wrapper.properties`, `app/build.gradle.kts` |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 | `app/build.gradle.kts` |
 | 네임스페이스 | `me.blog.korn123.vocabook` (`applicationId` 동일) | `app/build.gradle.kts` |
-| 버전 | `versionCode` 1 / `versionName` `0.0.1` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
-| 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` (버전 3), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
+| 버전 | `versionCode` 3 / `versionName` `0.2.0` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
+| 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` · `study_logs` (버전 4), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 95개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 118개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -62,20 +62,24 @@ app/src/main/java/me/blog/korn123/vocabook/
 │   ├── QuizEngine.kt          # 4지선다·스펠링 문제 생성, 채점(힌트 포함), 다음 문제
 │   ├── ReviewScheduler.kt     # 복습 주기(SRS) 간격·숙련도·날짜 경계(ZoneId) 계산, 오늘 복습 대상 고르기
 │   ├── SpellingRules.kt       # 스펠링 정규화·채점, 첫 글자 힌트, 예문 속 정답 가리기
+│   ├── StudyStats.kt          # 일별 학습량 그룹화·빈 날 0 채우기·streak·정답률 계산
 │   └── WrongAnswerRules.kt    # 오답 기록·누적·해제, 정렬, 집중 복습 문제 고르기
 ├── data/
 │   ├── VocabookRepository.kt  # 인터페이스 + DefaultVocabookRepository + Entity↔Model 매퍼
+│   ├── StudyStatsRepository.kt # 일별 학습 기록 관찰·판 단위 누적 저장
 │   ├── QuizInputModeStore.kt  # 퀴즈 입력 방식 선택을 SharedPreferences에 저장·복원
 │   └── local/
 │       ├── DeckEntity.kt      # decks 테이블
 │       ├── WordEntity.kt      # words 테이블
 │       ├── WrongAnswerEntity.kt # wrong_answers 테이블(단어당 한 행)
+│       ├── StudyLogEntity.kt  # study_logs 테이블(날짜당 한 행)
 │       ├── DeckDao.kt         # 단어장 CRUD
 │       ├── WordDao.kt         # 단어 CRUD·암기 상태·Flow 관찰
 │       ├── WrongAnswerDao.kt  # 오답 기록 조회·누적·해제
-│       └── VocabookDatabase.kt# @Database v3, MIGRATION_1_2·MIGRATION_2_3, 첫 실행 샘플 단어장 시드
+│       ├── StudyLogDao.kt     # 학습 기록 조회·날짜별 누적(upsert)
+│       └── VocabookDatabase.kt# @Database v4, MIGRATION_1_2·2_3·3_4, 첫 실행 샘플 단어장 시드
 └── ui/
-    ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트·오늘의 복습 화면과 다이얼로그
+    ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트·오늘의 복습·학습 통계 화면과 다이얼로그
     ├── VocabookViewModel.kt   # 화면 상태(StateFlow)와 사용자 동작
     └── theme/Theme.kt         # Material 3 색·테마
 ```
@@ -94,9 +98,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 
 ---
 
-## 4. DB 스키마 (버전 3)
+## 4. DB 스키마 (버전 4)
 
-`vocabook.db` — `app/schemas/me.blog.korn123.vocabook.data.local.VocabookDatabase/`에 버전별 JSON(`1.json`, `2.json`, `3.json`)으로 내보냅니다.
+`vocabook.db` — `app/schemas/me.blog.korn123.vocabook.data.local.VocabookDatabase/`에 버전별 JSON(`1.json`, `2.json`, `3.json`, `4.json`)으로 내보냅니다.
 
 ### `decks`
 
@@ -144,10 +148,26 @@ app/src/main/java/me/blog/korn123/vocabook/
 - 인덱스: `index_wrong_answers_is_active` — 활성 오답만 세고 거릅니다.
 - 같은 단어를 또 틀리면 행을 새로 만들지 않고 `wrong_count`·`last_wrong_answer`·`last_wrong_at`만 갱신합니다(`WrongAnswerRules.record`).
 
+### `study_logs` (버전 4에서 추가)
+
+| 컬럼 | 타입 | 설명 |
+| --- | --- | --- |
+| `date` | TEXT PK | 기기 시간대 기준 로컬 날짜 `yyyy-MM-dd` — 하루에 한 행 |
+| `questions_answered` | INTEGER NOT NULL | 그날 퀴즈(4지선다·스펠링·집중 복습)로 푼 문제 수 누적 |
+| `questions_correct` | INTEGER NOT NULL | 그날 점수에 들어간 정답 수 누적(힌트를 쓴 답은 제외) |
+| `flashcards_viewed` | INTEGER NOT NULL | 그날 플래시카드(일반·오늘의 복습)로 넘긴 카드 수 누적 |
+| `newly_memorized` | INTEGER NOT NULL | 그날 `외웠어요`로 새로 외운 카드 수 누적(이미 외운 카드는 제외) |
+| `updated_at` | INTEGER NOT NULL | 마지막으로 그날 행을 더한 시각(epoch millis) |
+
+- 판을 마칠 때마다 `StudyLogDao.accumulate()`가 `INSERT … ON CONFLICT(date) DO UPDATE`로 같은 날 행에 값을 더합니다. 문제별이 아니라 **판 단위 요약**만 저장합니다.
+- `date`는 문자열(`yyyy-MM-dd`)이라 사전순 정렬이 곧 날짜순입니다. `getSince(fromDate)`가 최근 구간만 읽습니다.
+- 단어·단어장·오답과 외래키로 묶지 않았습니다. 단어장을 지워도 지난 학습 기록은 남습니다.
+
 ### 마이그레이션 이력
 
 - 버전 1 → 2: `MIGRATION_1_2`가 `wrong_answers`와 인덱스를 만들고 기존 단어장·단어는 그대로 둡니다. `WrongAnswerMigrationTest`가 버전 1 스키마를 만든 뒤 Room으로 열어 스키마 검증과 CASCADE를 확인합니다.
-- 버전 2 → 3: `MIGRATION_2_3`가 `words`에 `next_review_at`·`review_interval_days`·`mastery_level`·`last_reviewed_at`을 `DEFAULT 0`으로 더합니다. 기존 단어는 `next_review_at = 0`(바로 복습 가능)이 되어 첫 복습 대상이 되고, `ReviewMigrationTest`가 버전 2 스키마를 만든 뒤 Room으로 열어 스키마·기본값·`getDue` 쿼리·CASCADE를 확인합니다. `WrongAnswerMigrationTest`는 1 → 2 → 3 경로를 함께 검증합니다.
+- 버전 2 → 3: `MIGRATION_2_3`가 `words`에 `next_review_at`·`review_interval_days`·`mastery_level`·`last_reviewed_at`을 `DEFAULT 0`으로 더합니다. 기존 단어는 `next_review_at = 0`(바로 복습 가능)이 되어 첫 복습 대상이 되고, `ReviewMigrationTest`가 버전 2 스키마를 만든 뒤 Room으로 열어 스키마·기본값·`getDue` 쿼리·CASCADE를 확인합니다. `WrongAnswerMigrationTest`는 1 → 2 → 3 → 4 경로를 함께 검증합니다.
+- 버전 3 → 4: `MIGRATION_3_4`가 `study_logs`(`date` PK + 누적 카운터 4개 + `updated_at`)를 만듭니다. 기존 단어장·단어·오답·복습 일정은 그대로 두고, `StudyLogMigrationTest`가 버전 3 스키마를 만든 뒤 Room으로 열어 스키마·누적 upsert·기존 데이터 보존을 확인합니다.
 
 ---
 
@@ -169,8 +189,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-- Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`).
-- 새 규칙(CSV·퀴즈·오답·복습 주기·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 95개입니다.
+- Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`, `StudyLogMigrationTest`).
+- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 118개입니다.
+- 학습 통계 규칙은 순수 JVM 테스트(`StudyStatsTest`)로 날짜 경계·빈 날 0 채우기·streak·정답률·빈 데이터를 고정하고, 저장 경로는 `StudyLogRoomTest`가 실제 SQLite에서 날짜별 누적을 확인합니다.
 - 복습 주기 규칙은 순수 JVM 테스트(`ReviewSchedulerTest`)로 간격·숙련도·`Asia/Seoul` 날짜 경계·오늘 복습 대상 필터링을 고정하고, 저장소 경로는 `ReviewRoomTest`가 실제 SQLite에서 확인합니다.
 - 퀴즈 입력 방식 저장은 SharedPreferences를 쓰므로 `QuizInputModeStoreTest`가 Robolectric으로 실제 저장·복원(deprecated 값 fallback 포함)을 확인합니다. 스펠링 규칙·힌트·예문 가리기는 순수 JVM 테스트(`SpellingRulesTest`)로 검증합니다.
 
@@ -211,3 +232,16 @@ app/src/main/java/me/blog/korn123/vocabook/
 - 홈의 **오늘의 복습** 카드는 `오늘 복습할 단어 N개`와 `복습 시작` 버튼을 보여 주고, 0개면 `오늘 복습할 단어가 없어요`를 보여 줍니다. `복습 시작`은 `VocabookRepository.dueWords(오늘 자정)`로 예정 시각이 이른 순서의 플래시카드(`Screen.DailyReview`, `FlashcardSession.reviewMode = true`)를 엽니다. 평가할 때마다 `recordReview()`가 일정을 갱신하고, 마지막 카드 뒤에는 홈으로 돌아갑니다.
 - 플래시카드·4지선다·스펠링·집중 복습의 평가는 모두 `VocabookRepository.recordReview(wordId, result)`를 거칩니다. 일정을 직접 만지지 말고 이 함수를 쓰세요.
 - 단어장 상세의 단어 행은 `ReviewScheduler.daysUntilReview()`로 `오늘 복습` / `N일 뒤 복습`을 표시합니다.
+
+---
+
+## 10. 학습 통계 대시보드
+
+- 규칙은 `domain/StudyStats.kt` 하나에 있습니다. `StudyLog` 목록 + 현재 시각(`now`) + `ZoneId` + 그래프 구간(7·30일)을 받아 `StudySummary`(일별 학습량·전체/최근 7일 정답률·streak·총 학습일)를 돌려주는 순수 함수 `build()`가 중심입니다.
+- 날짜는 기기 시간대의 로컬 날짜(`yyyy-MM-dd`, `LocalDate.toString()`)입니다. `study_logs.date`도 같은 문자열이라 사전순이 날짜순입니다.
+- 그래프는 **오늘을 포함한 최근 7일/30일**이고, 기록이 없는 날은 0으로 채웁니다. 오늘 아직 학습하지 않았으면 오늘 막대가 0입니다. 막대 높이는 `푼 문제 + 본 플래시카드`(`StudyLog.studyAmount`)입니다.
+- **streak 정책**: 오늘 기록이 있으면 오늘부터, 없으면 어제부터 하루씩 거슬러 올라가며 기록이 있는 날을 셉니다. 오늘 아직 학습하지 않아도 어제까지 이어졌으면 끊지 않고(자정 전에 학습하면 이어짐), 오늘도 어제도 기록이 없으면 0입니다. 정책을 바꾸면 `StudyStatsTest`를 같은 커밋에서 고칩니다.
+- 정답률은 `정답 수 * 100 / 푼 문제 수`의 내림 정수입니다(퀴즈 결과 화면과 같은 계산). 힌트를 쓰고 맞힌 답은 퀴즈 점수 규칙과 같이 `questions_correct`에 넣지 않습니다.
+- 저장 시점은 **판을 마칠 때 한 번**입니다. 퀴즈·집중 복습은 `advanceQuiz()`/`advanceWrongReview()`가 마지막 문제에서 `Finished`로 넘어갈 때 `StudyStatsRepository.recordQuizSession(total, correctCount)`, 플래시카드·오늘의 복습은 `markFlashcard()`가 마지막 카드에서 `recordFlashcardSession(본 카드 수, 새로 외운 수)`를 부릅니다. 문제별로 저장하지 않습니다.
+- 대시보드는 홈의 `학습 통계` 카드에서 `Screen.Stats`로 열고, `7일/30일` 전환은 `VocabookViewModel.setStatsRange()`가 `StudySummary`를 다시 계산합니다. 기록이 전혀 없으면(`hasStudyData = false`) 빈 상태 안내를, 그 밖에는 일별 막대 그래프(Compose `Canvas`)·정답률·streak·총 학습일·단어장별 암기율을 보여 줍니다.
+- 차트는 외부 라이브러리 없이 `Canvas`에 막대를 직접 그립니다. 문구는 모두 `values/strings.xml`의 `stats_*`입니다.

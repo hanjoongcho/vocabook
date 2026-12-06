@@ -2,9 +2,9 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 
-내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
+내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. **학습 통계 대시보드**에서는 최근 7·30일 학습량과 정답률·연속 학습일을 확인합니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
 
-현재 버전은 첫 MVP인 **v0.0.1**입니다.
+현재 버전은 **v0.2.0**입니다.
 
 ## 주요 기능
 
@@ -58,7 +58,7 @@
 
 ### 복습 주기(SRS) · 오늘의 복습
 
-- 단어마다 **복습 예정일·간격(일)·숙련도·마지막 복습 시각**을 저장하고, 평가 결과로 다음 복습일을 정합니다(Room DB v3, `domain/ReviewScheduler.kt`).
+- 단어마다 **복습 예정일·간격(일)·숙련도·마지막 복습 시각**을 저장하고, 평가 결과로 다음 복습일을 정합니다(Room DB v4 `words` 테이블, `domain/ReviewScheduler.kt`).
 - 간격은 `1 → 3 → 7 → 14 → 30 → 60`일 단계로 늘어납니다. `외웠어요`·퀴즈 정답은 단계를 하나 올리고, `다시 볼래요`·퀴즈 오답은 간격을 1일로 되돌리며 숙련도를 한 단계 낮춥니다. 새 단어는 처음 평가하면 다음날 복습으로 시작합니다.
 - 날짜 경계는 기기 시간대의 **자정**입니다. 오늘 날짜가 된 단어는 하루가 지나도 계속 복습 대상으로 남아 밀린 복습을 놓치지 않습니다.
 - 홈의 **오늘의 복습** 카드에 `오늘 복습할 단어 N개`와 `복습 시작` 버튼이 나옵니다. 0개면 `오늘 복습할 단어가 없어요`로 표시됩니다.
@@ -77,6 +77,16 @@
 - **집중 복습**은 복습 대기 중인 오답에서 중복 없이 최대 10문제를 냅니다. 보기는 전체 단어에서 채우고, 맞히면 그 단어를 오답 노트에서 해제하며 틀리면 누적 횟수가 올라갑니다.
 - 끝나면 `오답 복습 결과`로 정답 수·정확도를 보여 주고, 오답 노트로 돌아가거나 다시 복습할 수 있습니다.
 - 전체 단어가 4개보다 적으면 보기를 만들 수 없다고 안내합니다.
+
+### 학습 통계 대시보드
+
+- 홈의 **학습 통계** 카드를 누르면 대시보드가 열립니다. 최근 학습 흐름과 정답률을 한 화면에서 볼 수 있습니다.
+- **일별 학습량 막대 그래프**: `최근 7일` / `최근 30일`을 고를 수 있고, 막대 높이는 그날 퀴즈로 푼 문제와 플래시카드로 본 카드를 더한 값입니다. 오늘 아직 학습하지 않았으면 오늘 막대는 0으로 나옵니다. 차트는 외부 라이브러리 없이 Compose `Canvas`로 그립니다(`Room DB v4`의 `study_logs`).
+- **정답률**: 지금까지 전체 정답률과 최근 7일 정답률을 보여 줍니다. 힌트를 쓰고 맞힌 답은 퀴즈 점수 규칙과 같이 정답에 넣지 않습니다.
+- **연속 학습일(streak)**: 오늘 기록이 있으면 오늘부터, 없으면 어제부터 거슬러 올라가며 학습한 날을 셉니다. 오늘 아직 학습하지 않아도 어제까지 이어졌으면 끊기지 않습니다. **총 학습일**은 기록이 있는 날의 수입니다.
+- **단어장별 암기율**: 단어장마다 `외운 단어 / 전체 단어`와 퍼센트를 보여 줍니다.
+- 퀴즈·집중 복습·플래시카드(오늘의 복습 포함)를 한 판 마치면 그날 기록에 판 단위 요약이 더해집니다(문제별 저장 없음).
+- 학습 기록이 하나도 없으면 그래프 대신 빈 상태 안내를 보여 줍니다.
 
 ## 다운로드 · 설치
 
@@ -98,8 +108,8 @@
 | 아키텍처 | MVVM — `AndroidViewModel` + `StateFlow<VocabookUiState>` 단방향 상태 관리, 단일 모듈 `:app` |
 | 빌드 | Android Gradle Plugin 9.4.1, Gradle 9.6.0, JDK 17 |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 |
-| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers` 테이블, DB 버전 3, `words`에 복습 일정 컬럼) |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 95개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·복습 주기·Room DAO·마이그레이션), 모두 `app/src/test` |
+| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers`·`study_logs` 테이블, DB 버전 4, `words`에 복습 일정 컬럼) |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 118개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·복습 주기·학습 통계·Room DAO·마이그레이션), 모두 `app/src/test` |
 | 라이선스 | GPL-3.0 |
 
 ```bash
@@ -107,7 +117,7 @@
 ```
 
 릴리스 버전은 `app/build.gradle.kts`의 `appVersionCode` / `appVersionName` 기본값을 쓰고, 필요하면
-`-PversionCode=2 -PversionName=0.0.2`로 덮어쓸 수 있습니다. 서명은 `ANDROID_KEYSTORE_PATH`,
+`-PversionCode=3 -PversionName=0.2.0`로 덮어쓸 수 있습니다. 서명은 `ANDROID_KEYSTORE_PATH`,
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 환경변수가 모두 있을 때만 켜집니다.
 
 ## 프로젝트 구조
@@ -117,8 +127,8 @@ app/src/main/java/me/blog/korn123/vocabook/
 ├── VocabookApplication.kt   # 수동 DI 진입점 (Room DB → Repository)
 ├── MainActivity.kt          # Compose 진입점, ViewModel 연결
 ├── model/                   # 순수 Kotlin 모델·상태 (Deck, Word, Screen, 퀴즈 세션·입력 방식, UiState)
-├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, ReviewScheduler, SpellingRules, WrongAnswerRules) — Android 의존 없음
-├── data/                    # VocabookRepository + Room DAO·Entity·Database, QuizInputModeStore(SharedPreferences)
+├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, ReviewScheduler, SpellingRules, StudyStats, WrongAnswerRules) — Android 의존 없음
+├── data/                    # VocabookRepository + Room DAO·Entity·Database, StudyStatsRepository, QuizInputModeStore(SharedPreferences)
 └── ui/                      # Compose 화면, VocabookViewModel, 테마
 ```
 
@@ -131,7 +141,7 @@ MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행합니다.
 1. ~~오답 노트 및 집중 복습 모드~~ — 구현 완료
 2. ~~스펠링 직접 입력 퀴즈 모드~~ — 구현 완료
 3. ~~복습 주기(SRS) / 오늘의 복습~~ — 구현 완료
-4. 학습 통계 대시보드
+4. ~~학습 통계 대시보드~~ — 구현 완료
 5. 한·영 다국어 지원
 
 ## 라이선스

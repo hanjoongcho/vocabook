@@ -109,7 +109,7 @@ class ReviewMigrationTest {
     private fun openVersion3Database(): VocabookDatabase =
         Room
             .databaseBuilder(context, VocabookDatabase::class.java, databaseName)
-            .addMigrations(VocabookDatabase.MIGRATION_1_2, VocabookDatabase.MIGRATION_2_3)
+            .addMigrations(VocabookDatabase.MIGRATION_1_2, VocabookDatabase.MIGRATION_2_3, VocabookDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
 

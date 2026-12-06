@@ -8,10 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -83,6 +86,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -102,6 +108,7 @@ import me.blog.korn123.vocabook.R
 import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.domain.ReviewScheduler
 import me.blog.korn123.vocabook.domain.SpellingRules
+import me.blog.korn123.vocabook.domain.StudyStats
 import me.blog.korn123.vocabook.model.DeckSummary
 import me.blog.korn123.vocabook.model.FlashcardSession
 import me.blog.korn123.vocabook.model.Notice
@@ -111,6 +118,8 @@ import me.blog.korn123.vocabook.model.QuizQuestion
 import me.blog.korn123.vocabook.model.QuizSession
 import me.blog.korn123.vocabook.model.QuizState
 import me.blog.korn123.vocabook.model.Screen
+import me.blog.korn123.vocabook.model.StudyLog
+import me.blog.korn123.vocabook.model.StudySummary
 import me.blog.korn123.vocabook.model.VocabookUiState
 import me.blog.korn123.vocabook.model.Word
 import me.blog.korn123.vocabook.model.WrongNote
@@ -149,6 +158,8 @@ fun VocabookApp(
     onAdvanceQuiz: () -> Unit,
     onRetryQuiz: () -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
+    onOpenStats: () -> Unit,
+    onStatsRangeChange: (Int) -> Unit,
     onStartWrongReview: () -> Unit,
     onSelectWrongReviewChoice: (Int) -> Unit,
     onAdvanceWrongReview: () -> Unit,
@@ -200,6 +211,7 @@ fun VocabookApp(
                         onStartQuiz = onStartQuiz,
                         onQuizInputModeChange = onQuizInputModeChange,
                         onOpenWrongNotes = onOpenWrongNotes,
+                        onOpenStats = onOpenStats,
                     )
 
                 is Screen.DeckDetail -> {
@@ -283,6 +295,13 @@ fun VocabookApp(
                         onAdvance = onAdvanceWrongReview,
                         onRelease = onReleaseWrongAnswer,
                         onClearAll = { onClearWrongAnswers(screen.deckId) },
+                    )
+
+                Screen.Stats ->
+                    StatsScreen(
+                        state = state,
+                        onBack = onGoBack,
+                        onRangeChange = onStatsRangeChange,
                     )
             }
         }
@@ -392,6 +411,7 @@ private fun HomeScreen(
     onStartQuiz: (Long?) -> Unit,
     onQuizInputModeChange: (QuizInputMode) -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var renamingDeck by remember { mutableStateOf<DeckSummary?>(null) }
@@ -432,6 +452,13 @@ private fun HomeScreen(
                     totalWords = state.totalWordCount,
                     memorizedWords = state.memorizedCount,
                     progress = state.allProgressFraction,
+                )
+            }
+
+            item {
+                StatsEntryCard(
+                    stats = state.stats,
+                    onClick = onOpenStats,
                 )
             }
 
@@ -2572,6 +2599,390 @@ private fun WrongReviewNotEnoughScreen(
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             Text(stringResource(R.string.wrong_review_back))
+        }
+    }
+}
+
+// ---------------------------------------------------------------- 학습 통계
+
+@Composable
+private fun StatsScreen(
+    state: VocabookUiState,
+    onBack: () -> Unit,
+    onRangeChange: (Int) -> Unit,
+) {
+    val stats = state.stats
+    val deckRows = state.decks.filter { it.wordCount > 0 }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = stringResource(R.string.stats_title),
+            subtitle = stringResource(R.string.stats_subtitle),
+            onBack = onBack,
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudyStats.RANGE_OPTIONS.forEach { days ->
+                        StatsRangeChip(
+                            label = statsRangeLabel(days),
+                            selected = stats.rangeDays == days,
+                            onClick = { onRangeChange(days) },
+                        )
+                    }
+                }
+            }
+
+            if (!stats.hasStudyData) {
+                item { StatsEmptyCard() }
+            } else {
+                item { StatsChartCard(days = stats.days, rangeDays = stats.rangeDays) }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StatTile(
+                            label = stringResource(R.string.stats_overall_accuracy),
+                            value = stringResource(R.string.stats_percent, stats.overallAccuracyPercent),
+                            caption = stringResource(R.string.stats_accuracy_caption, stats.overallCorrect, stats.overallAnswered),
+                        )
+                        StatTile(
+                            label = stringResource(R.string.stats_recent_accuracy),
+                            value = stringResource(R.string.stats_percent, stats.recentAccuracyPercent),
+                            caption = stringResource(R.string.stats_accuracy_caption, stats.recentCorrect, stats.recentAnswered),
+                        )
+                    }
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StatTile(
+                            label = stringResource(R.string.stats_streak),
+                            value = stringResource(R.string.stats_days_value, stats.streakDays),
+                            caption = stringResource(R.string.stats_streak_caption),
+                        )
+                        StatTile(
+                            label = stringResource(R.string.stats_total_days),
+                            value = stringResource(R.string.stats_days_value, stats.totalStudyDays),
+                            caption = stringResource(R.string.stats_total_days_caption),
+                        )
+                    }
+                }
+            }
+
+            if (deckRows.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.stats_deck_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                items(deckRows, key = { it.deck.id }) { summary -> DeckMasteryRow(summary) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun statsRangeLabel(days: Int): String =
+    stringResource(
+        if (days == StudyStats.RANGE_WEEK_DAYS) R.string.stats_range_week else R.string.stats_range_month,
+    )
+
+@Composable
+private fun RowScope.StatsRangeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = Modifier.weight(1f),
+        leadingIcon =
+            if (selected) {
+                {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            } else {
+                null
+            },
+    )
+}
+
+/** 일별 학습량 막대 그래프입니다. 외부 차트 라이브러리 없이 Compose `Canvas`로 그립니다. */
+@Composable
+private fun StatsChartCard(
+    days: List<StudyLog>,
+    rangeDays: Int,
+) {
+    val barColor = MaterialTheme.colorScheme.primary
+    val emptyBarColor = MaterialTheme.colorScheme.surfaceVariant
+    val maxAmount = days.maxOfOrNull { it.studyAmount } ?: 0
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.stats_chart_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text =
+                        if (maxAmount > 0) {
+                            stringResource(R.string.stats_chart_max, maxAmount)
+                        } else {
+                            stringResource(R.string.stats_chart_none)
+                        },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.stats_chart_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Canvas(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+            ) {
+                if (days.isEmpty()) {
+                    return@Canvas
+                }
+                val slot = size.width / days.size
+                val barWidth = (slot * 0.6f).coerceAtLeast(2.dp.toPx())
+                val baseline = 2.dp.toPx()
+                val chartHeight = (size.height - baseline).coerceAtLeast(1f)
+                val scale = if (maxAmount > 0) maxAmount.toFloat() else 1f
+                days.forEachIndexed { index, day ->
+                    val ratio = day.studyAmount / scale
+                    val height =
+                        if (day.studyAmount > 0) {
+                            (chartHeight * ratio).coerceAtLeast(6.dp.toPx())
+                        } else {
+                            baseline
+                        }
+                    val left = slot * index + (slot - barWidth) / 2f
+                    drawRoundRect(
+                        color = if (day.studyAmount > 0) barColor else emptyBarColor,
+                        topLeft = Offset(left, chartHeight - height),
+                        size = Size(barWidth, height),
+                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                days.forEachIndexed { index, day ->
+                    val isToday = index == days.lastIndex
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = statsDayLabel(day, rangeDays, isToday),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                            color = if (isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 7일 구간은 요일(월·화…), 30일 구간은 5일 간격과 오늘의 날짜를 보여 줍니다. */
+private fun statsDayLabel(
+    day: StudyLog,
+    rangeDays: Int,
+    isToday: Boolean,
+): String =
+    if (rangeDays <= StudyStats.RANGE_WEEK_DAYS) {
+        day.date.format(DateTimeFormatter.ofPattern("E", Locale.KOREAN))
+    } else if (isToday || day.date.dayOfMonth % 5 == 0) {
+        day.date.dayOfMonth.toString()
+    } else {
+        ""
+    }
+
+@Composable
+private fun RowScope.StatTile(
+    label: String,
+    value: String,
+    caption: String,
+) {
+    Card(
+        modifier = Modifier.weight(1f),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeckMasteryRow(summary: DeckSummary) {
+    val percent = (summary.progressFraction * 100).toInt()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = summary.deck.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.stats_percent, percent),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { summary.progressFraction },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(6.dp),
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.stats_deck_progress, summary.memorizedCount, summary.wordCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatsEmptyCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.BarChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.stats_empty_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.stats_empty_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
+}
+
+/** 홈에서 학습 통계 대시보드로 들어가는 카드입니다. */
+@Composable
+private fun StatsEntryCard(
+    stats: StudySummary,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.BarChart,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.stats_entry_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text =
+                        if (stats.hasStudyData) {
+                            stringResource(
+                                R.string.stats_entry_summary,
+                                stats.streakDays,
+                                stats.overallAccuracyPercent,
+                            )
+                        } else {
+                            stringResource(R.string.stats_entry_body)
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

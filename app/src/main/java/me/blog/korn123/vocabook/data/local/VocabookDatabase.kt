@@ -12,8 +12,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DeckEntity::class,
         WordEntity::class,
         WrongAnswerEntity::class,
+        StudyLogEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class VocabookDatabase : RoomDatabase() {
@@ -22,6 +23,8 @@ abstract class VocabookDatabase : RoomDatabase() {
     abstract fun wordDao(): WordDao
 
     abstract fun wrongAnswerDao(): WrongAnswerDao
+
+    abstract fun studyLogDao(): StudyLogDao
 
     companion object {
         const val DATABASE_NAME: String = "vocabook.db"
@@ -63,6 +66,27 @@ abstract class VocabookDatabase : RoomDatabase() {
                     db.execSQL("ALTER TABLE `words` ADD COLUMN `review_interval_days` INTEGER NOT NULL DEFAULT 0")
                     db.execSQL("ALTER TABLE `words` ADD COLUMN `mastery_level` INTEGER NOT NULL DEFAULT 0")
                     db.execSQL("ALTER TABLE `words` ADD COLUMN `last_reviewed_at` INTEGER NOT NULL DEFAULT 0")
+                }
+            }
+
+        /**
+         * 버전 3에 학습 통계용 일별 학습 기록 테이블을 더합니다.
+         * 날짜(`yyyy-MM-dd`) 하나에 행 하나이고, 퀴즈·플래시카드 판을 마칠 때 값이 누적됩니다.
+         * 기존 단어장·단어·오답·복습 일정은 그대로 둡니다.
+         */
+        val MIGRATION_3_4: Migration =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `study_logs` (" +
+                            "`date` TEXT NOT NULL, " +
+                            "`questions_answered` INTEGER NOT NULL, " +
+                            "`questions_correct` INTEGER NOT NULL, " +
+                            "`flashcards_viewed` INTEGER NOT NULL, " +
+                            "`newly_memorized` INTEGER NOT NULL, " +
+                            "`updated_at` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`date`))",
+                    )
                 }
             }
 
@@ -129,7 +153,7 @@ abstract class VocabookDatabase : RoomDatabase() {
                         DATABASE_NAME,
                     )
                     .addCallback(SeedCallback())
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

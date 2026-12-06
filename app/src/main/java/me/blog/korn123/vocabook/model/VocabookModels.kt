@@ -1,5 +1,7 @@
 package me.blog.korn123.vocabook.model
 
+import java.time.LocalDate
+
 /**
  * 단어장(덱) 한 권입니다. 단어는 [Word]에 `deckId`로 매달립니다.
  */
@@ -69,6 +71,62 @@ data class WrongNote(
     val wrongAnswer: WrongAnswer,
 )
 
+/**
+ * 하루 학습량 요약입니다. `date`는 기기 시간대 기준 로컬 날짜입니다.
+ * `study_logs` 테이블의 한 행과 같은 값이며, 화면에서는 최근 7일·30일 구간의 빈 날을
+ * 0으로 채운 목록으로 그립니다.
+ */
+data class StudyLog(
+    val date: LocalDate,
+    val questionsAnswered: Int = 0,
+    val questionsCorrect: Int = 0,
+    val flashcardsViewed: Int = 0,
+    val newlyMemorized: Int = 0,
+) {
+    /** 그날 그래프에 그릴 학습량(푼 문제 + 본 플래시카드)입니다. */
+    val studyAmount: Int
+        get() = questionsAnswered + flashcardsViewed
+
+    /** 그날 퀴즈·플래시카드 기록이 하나라도 있는지 입니다. */
+    val hasActivity: Boolean
+        get() = studyAmount > 0
+}
+
+/**
+ * 학습 통계 대시보드에 그릴 값 묶음입니다.
+ *
+ * `days`는 항상 `rangeDays`개이고 오래된 날부터 오늘까지 이어지며, 기록이 없는 날은 0으로 채워 둡니다.
+ */
+data class StudySummary(
+    /** 그래프 구간(일)입니다. 7 또는 30입니다. */
+    val rangeDays: Int = 7,
+    val days: List<StudyLog> = emptyList(),
+    val overallAnswered: Int = 0,
+    val overallCorrect: Int = 0,
+    /** 최근 7일 구간의 푼 문제 수·정답 수입니다. 그래프 구간이 7일이면 `overall`과 같습니다. */
+    val recentAnswered: Int = 0,
+    val recentCorrect: Int = 0,
+    val streakDays: Int = 0,
+    val totalStudyDays: Int = 0,
+    /** 한 번이라도 학습 기록이 있었는지 입니다. `false`면 대시보드가 빈 상태를 보여 줍니다. */
+    val hasStudyData: Boolean = false,
+) {
+    val overallAccuracyPercent: Int
+        get() = percentOf(overallCorrect, overallAnswered)
+
+    val recentAccuracyPercent: Int
+        get() = percentOf(recentCorrect, recentAnswered)
+
+    /** 그래프 막대 높이를 잡는 기준값입니다. */
+    val maxDailyAmount: Int
+        get() = days.maxOfOrNull { it.studyAmount } ?: 0
+
+    private fun percentOf(
+        part: Int,
+        whole: Int,
+    ): Int = if (whole <= 0) 0 else (part * 100 / whole).coerceIn(0, 100)
+}
+
 /** 다음에 열 화면입니다. */
 sealed interface Screen {
     data object Home : Screen
@@ -89,6 +147,9 @@ sealed interface Screen {
      * 값이 있으면 그 단어장 단어의 오답만 모아 보여 줍니다.
      */
     data class WrongNotes(val deckId: Long?) : Screen
+
+    /** 학습 통계 대시보드입니다. 홈에서 엽니다. */
+    data object Stats : Screen
 }
 
 /** 플래시카드 한 판의 진행 상태입니다. */
@@ -101,6 +162,8 @@ data class FlashcardSession(
     val showBack: Boolean = false,
     /** 오늘의 복습으로 시작한 판이면 `true`입니다. 끝나면 홈으로 돌아갑니다. */
     val reviewMode: Boolean = false,
+    /** 이번 판에서 `외웠어요`로 새로 외운 카드 수입니다(이미 외운 카드는 빼고 셉니다). */
+    val newlyMemorizedCount: Int = 0,
 ) {
     val current: Word
         get() = words[index]
@@ -281,6 +344,11 @@ data class VocabookUiState(
     val isLoading: Boolean = true,
     /** 오늘 날짜(기기 시간대)의 자정 시각입니다. `nextReviewAt`이 이 값 이하면 오늘 복습 대상입니다. */
     val reviewDueBefore: Long = 0L,
+    /** 학습 통계 그래프가 보여 줄 구간(일)입니다. 7 또는 30입니다. */
+    val statsRangeDays: Int = 7,
+    /** 대시보드 계산에 쓰는 원본 일별 학습 기록입니다. 구간을 바꾸면 여기서 다시 계산합니다. */
+    val studyLogs: List<StudyLog> = emptyList(),
+    val stats: StudySummary = StudySummary(),
 ) {
     val totalWordCount: Int
         get() = allWords.size

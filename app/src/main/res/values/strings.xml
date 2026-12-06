@@ -154,6 +154,32 @@
     <string name="wrong_review_back">오답 노트 보기</string>
     <string name="wrong_review_retry">다시 복습</string>
 
+    <!-- 학습 통계 -->
+    <string name="stats_title">학습 통계</string>
+    <string name="stats_subtitle">요즘 학습 흐름과 정답률</string>
+    <string name="stats_range_week">최근 7일</string>
+    <string name="stats_range_month">최근 30일</string>
+    <string name="stats_chart_title">일별 학습량</string>
+    <string name="stats_chart_body">퀴즈로 푼 문제와 플래시카드로 본 카드를 날짜별로 더했어요</string>
+    <string name="stats_chart_max">하루 최대 %1$d</string>
+    <string name="stats_chart_none">기록 없음</string>
+    <string name="stats_overall_accuracy">전체 정답률</string>
+    <string name="stats_recent_accuracy">최근 7일 정답률</string>
+    <string name="stats_accuracy_caption">%1$d / %2$d 문제</string>
+    <string name="stats_percent">%1$d%%</string>
+    <string name="stats_streak">연속 학습일</string>
+    <string name="stats_streak_caption">오늘까지 이어서</string>
+    <string name="stats_total_days">총 학습일</string>
+    <string name="stats_total_days_caption">기록이 있는 날</string>
+    <string name="stats_days_value">%1$d일</string>
+    <string name="stats_deck_title">단어장별 암기율</string>
+    <string name="stats_deck_progress">외운 %1$d / 전체 %2$d</string>
+    <string name="stats_empty_title">아직 학습 기록이 없어요</string>
+    <string name="stats_empty_body">퀴즈나 플래시카드를 한 판 마치면 날짜별 학습량과 정답률이 여기에 쌓여요.</string>
+    <string name="stats_entry_title">학습 통계</string>
+    <string name="stats_entry_body">퀴즈·플래시카드를 마치면 학습 흐름이 쌓여요</string>
+    <string name="stats_entry_summary">연속 %1$d일 · 전체 정답률 %2$d%%</string>
+
     <!-- CSV -->
     <string name="csv_imported">단어 %1$d개를 가져왔어요</string>
     <string name="csv_imported_with_skipped">단어 %1$d개를 가져오고 %2$d개는 건너뛰었어요</string>
