@@ -1,10 +1,15 @@
 package me.blog.korn123.vocabook
 
 import me.blog.korn123.vocabook.domain.QuizEngine
+import me.blog.korn123.vocabook.domain.SpellingRules
+import me.blog.korn123.vocabook.model.QuizAnswerOutcome
+import me.blog.korn123.vocabook.model.QuizInputMode
+import me.blog.korn123.vocabook.model.QuizQuestion
 import me.blog.korn123.vocabook.model.QuizSession
 import me.blog.korn123.vocabook.model.Word
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -156,6 +161,177 @@ class QuizEngineTest {
         val result = QuizEngine.buildQuiz(allWords, choicePool = allWords, random = Random(5))
 
         assertEquals(10, (result as QuizEngine.BuildResult.Ready).questions.size)
+    }
+
+    @Test
+    fun buildSpellingQuiz_needsOnlyOneWord() {
+        val result = QuizEngine.buildSpellingQuiz(wordsOf("apple"))
+
+        val questions = (result as QuizEngine.BuildResult.Ready).questions
+        assertEquals(1, questions.size)
+        assertEquals("apple", questions.first().term)
+        assertEquals("apple-뜻", questions.first().meaning)
+        assertTrue(questions.first().choices.isEmpty())
+    }
+
+    @Test
+    fun buildSpellingQuiz_requiresMeaning() {
+        val words =
+            listOf(
+                word(1, "apple", "사과"),
+                word(2, "Apple", "사과"),
+                word(3, "friend", " "),
+            )
+
+        val result = QuizEngine.buildSpellingQuiz(words)
+
+        // 중복 철자(Apple)와 뜻이 없는 단어(friend)를 빼면 1개만 남습니다.
+        val questions = (result as QuizEngine.BuildResult.Ready).questions
+        assertEquals(1, questions.size)
+        assertEquals("apple", questions.first().term)
+    }
+
+    @Test
+    fun buildSpellingQuiz_withoutUsableWords_reportsZero() {
+        val result = QuizEngine.buildSpellingQuiz(listOf(word(1, "apple", "  ")))
+
+        assertEquals(0, (result as QuizEngine.BuildResult.NotEnoughWords).available)
+    }
+
+    @Test
+    fun buildSpellingQuiz_masksAnswerInExampleAndLimitsToTen() {
+        val words = wordsOf(*Array(14) { "word$it" }).map { it.copy(example = "I use ${it.term} daily.") }
+
+        val result = QuizEngine.buildSpellingQuiz(words, random = Random(9))
+
+        val questions = (result as QuizEngine.BuildResult.Ready).questions
+        assertEquals(10, questions.size)
+        questions.forEach { question ->
+            assertTrue(question.example.contains(SpellingRules.MASK))
+            assertFalse(question.example.contains(question.term, ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun buildSpellingQuiz_isDeterministicForSameSeed() {
+        val words = wordsOf("apple", "book", "water")
+
+        val first = QuizEngine.buildSpellingQuiz(words, random = Random(21)) as QuizEngine.BuildResult.Ready
+        val second = QuizEngine.buildSpellingQuiz(words, random = Random(21)) as QuizEngine.BuildResult.Ready
+
+        assertEquals(first.questions, second.questions)
+    }
+
+    @Test
+    fun submitSpelling_countsCorrectAnswerWithoutHint() {
+        val session = spellingSession("apple")
+
+        val answered = QuizEngine.submitSpelling(session, " Apple ")
+
+        assertTrue(answered.isAnswered)
+        assertEquals("Apple", answered.typedAnswer)
+        assertEquals(1, answered.correctCount)
+        assertEquals(QuizAnswerOutcome.Correct, QuizEngine.outcome(answered))
+    }
+
+    @Test
+    fun submitSpelling_wrongAnswerStaysZero() {
+        val session = spellingSession("apple")
+
+        val answered = QuizEngine.submitSpelling(session, "appel")
+
+        assertEquals("appel", answered.typedAnswer)
+        assertEquals(0, answered.correctCount)
+        assertEquals(QuizAnswerOutcome.Wrong, QuizEngine.outcome(answered))
+    }
+
+    @Test
+    fun submitSpelling_ignoresBlankAndSecondSubmit() {
+        val session = spellingSession("apple")
+
+        assertEquals(session, QuizEngine.submitSpelling(session, "   "))
+
+        val answered = QuizEngine.submitSpelling(session, "apple")
+        assertEquals(answered, QuizEngine.submitSpelling(answered, "banana"))
+        assertEquals("apple", answered.typedAnswer)
+        assertEquals(1, answered.correctCount)
+    }
+
+    @Test
+    fun useHint_correctSpellingIsNotCountedAndNotWrong() {
+        val session = spellingSession("vocabulary")
+
+        val hinted = QuizEngine.useHint(session)
+        assertTrue(hinted.hinted)
+        assertEquals(1, hinted.hintedCount)
+
+        val answered = QuizEngine.submitSpelling(hinted, "vocabulary")
+
+        assertEquals(0, answered.correctCount)
+        assertEquals(QuizAnswerOutcome.HintedCorrect, QuizEngine.outcome(answered))
+    }
+
+    @Test
+    fun useHint_wrongSpellingIsStillWrong() {
+        val answered = QuizEngine.submitSpelling(QuizEngine.useHint(spellingSession("apple")), "appel")
+
+        assertEquals(QuizAnswerOutcome.Wrong, QuizEngine.outcome(answered))
+    }
+
+    @Test
+    fun useHint_onlyWorksOnceAndOnlyInSpellingMode() {
+        val murmured = spellingSession("apple")
+
+        assertEquals(1, QuizEngine.useHint(QuizEngine.useHint(murmured)).hintedCount)
+
+        val multipleChoice =
+            QuizSession(
+                deckId = 1,
+                deckName = null,
+                questions =
+                    listOf(
+                        QuizQuestion(
+                            wordId = 1,
+                            term = "apple",
+                            meaning = "사과",
+                            choices = listOf("사과", "책", "물", "친구"),
+                            correctIndex = 0,
+                        ),
+                    ),
+            )
+        assertFalse(QuizEngine.useHint(multipleChoice).hinted)
+    }
+
+    @Test
+    fun advance_resetsHintButKeepsHintedCount() {
+        val questions = (QuizEngine.buildSpellingQuiz(wordsOf("apple", "book"), random = Random(3)) as QuizEngine.BuildResult.Ready).questions
+        val session = QuizSession(deckId = null, deckName = null, questions = questions, inputMode = QuizInputMode.Spelling)
+        val answered = QuizEngine.submitSpelling(QuizEngine.useHint(session), questions.first().term)
+
+        val advanced = QuizEngine.advance(answered)
+
+        assertEquals(1, advanced.index)
+        assertFalse(advanced.hinted)
+        assertEquals(1, advanced.hintedCount)
+        assertNull(advanced.typedAnswer)
+        assertFalse(advanced.isAnswered)
+    }
+
+    @Test
+    fun answer_isIgnoredInSpellingMode() {
+        val session = spellingSession("apple")
+
+        assertEquals(session, QuizEngine.answer(session, 0))
+    }
+
+    @Test
+    fun outcome_isNullBeforeAnswering() {
+        assertNull(QuizEngine.outcome(spellingSession("apple")))
+    }
+
+    private fun spellingSession(term: String): QuizSession {
+        val questions = (QuizEngine.buildSpellingQuiz(wordsOf(term)) as QuizEngine.BuildResult.Ready).questions
+        return QuizSession(deckId = null, deckName = null, questions = questions, inputMode = QuizInputMode.Spelling)
     }
 
     private fun wordsOf(vararg terms: String): List<Word> = terms.mapIndexed { index, term -> word(index + 1L, term, "$term-뜻") }
