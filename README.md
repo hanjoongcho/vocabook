@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 
-내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있습니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
+내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
 
 현재 버전은 첫 MVP인 **v0.0.1**입니다.
 
@@ -56,6 +56,17 @@
 - 마지막 문제를 풀면 정답 수·정확도·격려 문구가 나오고 `다시 풀기`로 새 판을 시작합니다. 결과 화면은 두 방식이 같습니다.
 - 출제에 필요한 단어가 모자라면(4지선다 4개 / 스펠링 1개) 안내하고 단어 추가로 이어 줍니다.
 
+### 복습 주기(SRS) · 오늘의 복습
+
+- 단어마다 **복습 예정일·간격(일)·숙련도·마지막 복습 시각**을 저장하고, 평가 결과로 다음 복습일을 정합니다(Room DB v3, `domain/ReviewScheduler.kt`).
+- 간격은 `1 → 3 → 7 → 14 → 30 → 60`일 단계로 늘어납니다. `외웠어요`·퀴즈 정답은 단계를 하나 올리고, `다시 볼래요`·퀴즈 오답은 간격을 1일로 되돌리며 숙련도를 한 단계 낮춥니다. 새 단어는 처음 평가하면 다음날 복습으로 시작합니다.
+- 날짜 경계는 기기 시간대의 **자정**입니다. 오늘 날짜가 된 단어는 하루가 지나도 계속 복습 대상으로 남아 밀린 복습을 놓치지 않습니다.
+- 홈의 **오늘의 복습** 카드에 `오늘 복습할 단어 N개`와 `복습 시작` 버튼이 나옵니다. 0개면 `오늘 복습할 단어가 없어요`로 표시됩니다.
+- `복습 시작`은 예정일이 지난 단어를 예정 시각이 이른 순서로 플래시카드에 올립니다. 카드마다 `외웠어요`/`다시 볼래요`를 고르면 다음 복습일이 바로 다시 잡힙니다.
+- 단어장 상세의 단어 행에는 `오늘 복습` / `N일 뒤 복습`처럼 다음 복습 안내가 붙습니다.
+- 힌트를 쓰고 스펠링을 맞힌 답은 점수에 넣지 않는 답이라 숙련도를 올리지 않고 내일 다시 냅니다.
+- 기존 앱에서 올라온 단어와 새로 추가·가져온 단어는 `next_review_at = 0`(바로 복습 가능)으로 시작합니다.
+
 ### 오답 노트 · 집중 복습
 
 - 4지선다 퀴즈와 스펠링 퀴즈에서 틀린 단어가 오답 노트에 쌓입니다(스펠링은 입력한 철자를 `마지막 선택`으로 남깁니다). 같은 단어를 또 틀리면 행은 하나로 두고 `누적 N회 오답`만 올라갑니다.
@@ -87,8 +98,8 @@
 | 아키텍처 | MVVM — `AndroidViewModel` + `StateFlow<VocabookUiState>` 단방향 상태 관리, 단일 모듈 `:app` |
 | 빌드 | Android Gradle Plugin 9.4.1, Gradle 9.6.0, JDK 17 |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 |
-| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers` 테이블, DB 버전 2) |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 77개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·Room DAO·마이그레이션), 모두 `app/src/test` |
+| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers` 테이블, DB 버전 3, `words`에 복습 일정 컬럼) |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 95개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·복습 주기·Room DAO·마이그레이션), 모두 `app/src/test` |
 | 라이선스 | GPL-3.0 |
 
 ```bash
@@ -106,7 +117,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 ├── VocabookApplication.kt   # 수동 DI 진입점 (Room DB → Repository)
 ├── MainActivity.kt          # Compose 진입점, ViewModel 연결
 ├── model/                   # 순수 Kotlin 모델·상태 (Deck, Word, Screen, 퀴즈 세션·입력 방식, UiState)
-├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, SpellingRules, WrongAnswerRules) — Android 의존 없음
+├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, ReviewScheduler, SpellingRules, WrongAnswerRules) — Android 의존 없음
 ├── data/                    # VocabookRepository + Room DAO·Entity·Database, QuizInputModeStore(SharedPreferences)
 └── ui/                      # Compose 화면, VocabookViewModel, 테마
 ```
@@ -119,7 +130,7 @@ MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행합니다.
 
 1. ~~오답 노트 및 집중 복습 모드~~ — 구현 완료
 2. ~~스펠링 직접 입력 퀴즈 모드~~ — 구현 완료
-3. 복습 주기(SRS) / 오늘의 복습
+3. ~~복습 주기(SRS) / 오늘의 복습~~ — 구현 완료
 4. 학습 통계 대시보드
 5. 한·영 다국어 지원
 
