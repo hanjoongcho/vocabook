@@ -1,158 +1,132 @@
+**한국어** | [English](README.en.md) | [위키](https://github.com/hanjoongcho/vocabook/wiki)
+
 # vocabook
 
-한국어 | [English](./README.en.md)
-
+[![GitHub Release](https://img.shields.io/github/v/release/hanjoongcho/vocabook?sort=semver&label=release)](https://github.com/hanjoongcho/vocabook/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
+[![Wiki](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/hanjoongcho/vocabook/wiki)
 
 내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. **학습 통계 대시보드**에서는 최근 7·30일 학습량과 정답률·연속 학습일을 확인합니다. 화면 문구는 **한국어와 영어**를 지원해 기기 언어를 따라갑니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
 
 현재 버전은 **v0.3.0**입니다.
 
+## 문서
+
+더 자세한 사용법과 규칙, 내부 구조는 [위키](https://github.com/hanjoongcho/vocabook/wiki)에 정리해 두었습니다. 이 README는 앱 소개와 설치·빌드를 다루고, 위키는 규칙과 구현 설명을 더 깊게 다룹니다.
+
+| 페이지 | 내용 |
+| --- | --- |
+| [학습 가이드](https://github.com/hanjoongcho/vocabook/wiki/학습-가이드) | 화면별 사용법, 단어장·단어 관리, CSV, 플래시카드와 TTS, 4지선다·스펠링 퀴즈, 오답 노트, 오늘의 복습, 학습 통계 |
+| [SRS 복습 및 통계 규칙](https://github.com/hanjoongcho/vocabook/wiki/SRS-복습-및-통계-규칙) | 복습 간격 단계, 날짜 경계, 스펠링 채점·힌트 정책, 연속 학습일·정답률·암기율 계산 |
+| [아키텍처 및 DB 스키마](https://github.com/hanjoongcho/vocabook/wiki/아키텍처-및-DB-스키마) | 기술 스택, 저장소·패키지 구조와 계층 규칙, Room DB v1→v4 테이블·마이그레이션, 테스트 전략, 빌드·CI |
+| [릴리스 히스토리](https://github.com/hanjoongcho/vocabook/wiki/릴리스-히스토리) | 릴리스 태그·날짜·주요 변경사항 |
+
+## 다운로드
+
+[![Download APK](https://img.shields.io/badge/Download-APK-FF6B35)](https://github.com/hanjoongcho/vocabook/releases)
+
+- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.3.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.3.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
+- 릴리스는 SemVer `v*` 태그로 배포하고, 태그를 푸시하면 GitHub Actions가 단위 테스트·서명 APK 빌드를 거쳐 Release에 APK를 첨부합니다. 최소 지원 버전은 Android 8.0(API 26)입니다.
+- 직접 빌드하려면 Android Studio에서 저장소를 열고 `Run`을 실행하거나 `./gradlew assembleDebug`로 디버그 APK를 만듭니다.
+
 ## 주요 기능
 
-### 단어장(덱) 관리
+아래는 요약입니다. 화면별 사용법 전체는 [학습 가이드](https://github.com/hanjoongcho/vocabook/wiki/학습-가이드)에 있습니다.
 
-- 단어장을 여러 개 만들고 이름을 바꾸거나 지울 수 있습니다.
-- 앱을 처음 실행하면 바로 써 볼 수 있도록 **기초 필수 영단어 10개**가 든 샘플 단어장이 자동으로 만들어집니다.
-- 홈 화면에서 단어장마다 전체 단어 수와 외운 단어 수, 진행률을 한눈에 봅니다.
-- 단어장을 지우면 그 안의 단어도 함께 지워집니다(확인 다이얼로그를 거칩니다).
+### 단어장과 단어
 
-### 단어 CRUD
-
-- 영단어, 뜻, 예문, 메모를 입력해 단어를 추가·수정·삭제합니다.
-- 같은 단어장 안에서 철자가 같은 단어는 두 번 저장되지 않습니다.
-- 단어마다 `외움` / `복습 필요` 상태를 직접 바꿀 수 있고, 이 상태는 플래시카드의 `외웠어요` / `다시 볼래요`와 같은 값입니다.
-- 영단어와 뜻은 필수, 예문과 메모는 선택입니다.
+- 단어장을 여러 개 만들고 이름을 바꾸거나 지웁니다(삭제는 확인 다이얼로그를 거치고 안의 단어도 함께 지워집니다). 처음 실행하면 **기초 필수 영단어 10개**가 든 샘플 단어장이 만들어집니다.
+- 영단어·뜻·예문·메모로 단어를 추가·수정·삭제하고, 단어마다 `외움` / `복습 필요` 상태를 직접 바꿉니다. 영단어와 뜻은 필수, 예문과 메모는 선택입니다.
+- 같은 단어장 안에서 철자가 같은 단어는 두 번 저장되지 않습니다. 홈에서는 단어장마다 단어 수·외운 수·진행률을 봅니다.
 
 ### CSV 가져오기 · 내보내기
 
-- 단어장 상세 화면에서 **CSV 가져오기**(SAF 파일 선택)와 **CSV 내보내기**(SAF 저장 위치 선택)를 쓸 수 있습니다.
-- 형식은 `word,meaning,example,memo` 헤더 한 줄 + 데이터 줄입니다.
-
-  ```csv
-  word,meaning,example,memo
-  apple,사과,I eat an apple every morning.,복수형 apples
-  triage,"우선순위 분류, 중증도 선별","Nurses triage patients first.","발음: 트리아쥬"
-  ```
-
-- 쉼표·줄바꿈·큰따옴표가 든 값은 큰따옴표로 감싸고 내부 `"`는 `""`로 씁니다(표준 CSV). UTF-8 BOM이 붙은 파일도 그대로 읽습니다.
-- 헤더 이름은 `word`/`단어`, `meaning`/`뜻`, `example`/`예문`, `memo`/`메모` 등 한국어·영어 별칭을 받아들이고, 헤더가 없으면 `word,meaning,example,memo` 순서로 읽습니다.
-- 이미 있는 단어, 영단어가 비어 있는 줄은 건너뛰고, 가져온 수와 건너뛴 수를 알려 줍니다.
+- 단어장 상세에서 **CSV 가져오기**·**CSV 내보내기**를 쓰고, 안드로이드 파일 선택기(SAF)로 고른 파일 하나만 읽고 씁니다.
+- 형식은 `word,meaning,example,memo` 헤더 한 줄 + 데이터 줄이고, `word`/`단어`, `meaning`/`뜻`, `example`/`예문`, `memo`/`메모` 같은 한국어·영어 헤더 별칭과 UTF-8 BOM, 따옴표로 감싼 쉼표·줄바꿈을 모두 받습니다.
+- 이미 있는 단어와 영단어가 빈 줄은 건너뛰고, 가져온 수와 건너뛴 수를 알려 줍니다. 자세한 형식은 [학습 가이드 › CSV 가져오기와 내보내기](https://github.com/hanjoongcho/vocabook/wiki/학습-가이드#5-csv-가져오기와-내보내기)에 있습니다.
 
 ### 플래시카드
 
-- 카드를 탭하면 앞면(영단어)과 뒷면(뜻·예문·메모)이 3D로 뒤집힙니다.
-- **발음 듣기** 버튼으로 안드로이드 기본 TTS가 영어 발음을 읽어 줍니다(미국식, 약간 천천히).
-- `외웠어요`는 그 단어를 외움으로 저장하고, `다시 볼래요`는 복습 필요로 되돌린 뒤 다음 카드로 넘어갑니다.
-- 단어장을 골라 시작하거나, 홈에서 전체 단어장의 단어를 한 번에 섞어 복습할 수 있습니다.
+- 카드를 탭하면 앞면(영단어)과 뒷면(뜻·예문·메모)이 3D로 뒤집히고, **발음 듣기**로 안드로이드 기본 TTS의 영어 발음(미국식, 약간 천천히)을 듣습니다.
+- `외웠어요`는 외움으로 저장하고, `다시 볼래요`는 복습 필요로 되돌린 뒤 다음 카드로 넘어갑니다.
+- 단어장 하나를 골라 시작하거나, 홈에서 전체 단어장의 단어를 한 번에 섞어 볼 수 있습니다.
 
 ### 퀴즈 (4지선다 · 스펠링 입력)
 
-- 홈과 단어장 상세에서 **답 입력 방식**을 `4지선다` / `스펠링 입력` 중에 고릅니다. 고른 방식은 기기에 저장되어 앱을 다시 열어도 그대로 쓰입니다.
-- 고른 단어장(또는 전체 단어)에서 최대 10문제를 무작위로 냅니다.
-- **4지선다**: 보기는 서로 다른 단어의 뜻 4개로 만들고, 정답 위치도 매번 섞입니다. 보기를 만들려면 단어가 4개 이상 필요합니다.
-- **스펠링 입력**: 뜻(과 정답 단어를 가려 둔 예문)을 보고 영단어 철자를 직접 입력합니다. 키보드 `Done`이나 `제출` 버튼으로 냅니다. 단어가 1개만 있어도 출제할 수 있습니다.
-- 채점은 대소문자·앞뒤 공백·단어 사이의 연속 공백을 무시합니다. 하이픈·아포스트로피는 철자의 일부로 봅니다(`ice cream` ≠ `icecream`, `well-known` ≠ `well known`). 규칙은 `domain/SpellingRules.kt`와 `SpellingRulesTest`에 남겨 두었습니다.
-- **힌트** 버튼은 첫 글자와 글자 수(`v _ _ _ _ _ _ _ _ _`)를 보여 줍니다. 힌트를 쓴 문제는 철자를 맞혀도 **점수에 들어가지 않습니다**(오답 노트에도 넣지 않습니다). 힌트를 쓰고 틀리면 오답이므로 오답 노트에 기록됩니다.
-- 답을 내면 즉시 정답/오답을 색으로 보여 주고, 오답이면 정답 철자를 함께 알려 줍니다.
-- 마지막 문제를 풀면 정답 수·정확도·격려 문구가 나오고 `다시 풀기`로 새 판을 시작합니다. 결과 화면은 두 방식이 같습니다.
-- 출제에 필요한 단어가 모자라면(4지선다 4개 / 스펠링 1개) 안내하고 단어 추가로 이어 줍니다.
+- 홈과 단어장 상세에서 **답 입력 방식**을 `4지선다` / `스펠링 입력` 중에 고르고, 그 선택은 기기에 저장되어 앱을 다시 열어도 유지됩니다.
+- 고른 단어장(또는 전체 단어)에서 최대 10문제를 무작위로 냅니다. 4지선다는 뜻 4개로 보기를 만들고(단어 4개 이상 필요), 스펠링 입력은 뜻과 정답을 가린 예문을 보고 철자를 직접 입력합니다(단어 1개부터).
+- **힌트**는 첫 글자와 글자 수(`v _ _ _ _ _ _ _ _ _`)를 보여 주고, 힌트를 쓴 문제는 철자를 맞혀도 점수에 들어가지 않습니다.
+- 마지막 문제를 풀면 정답 수·정확도·격려 문구가 나오고 `다시 풀기`로 새 판을 시작합니다. 채점·힌트 규칙은 [SRS 복습 및 통계 규칙 › 스펠링 채점 정책](https://github.com/hanjoongcho/vocabook/wiki/SRS-복습-및-통계-규칙#5-스펠링-채점-정책)에 있습니다.
 
 ### 복습 주기(SRS) · 오늘의 복습
 
-- 단어마다 **복습 예정일·간격(일)·숙련도·마지막 복습 시각**을 저장하고, 평가 결과로 다음 복습일을 정합니다(Room DB v4 `words` 테이블, `domain/ReviewScheduler.kt`).
-- 간격은 `1 → 3 → 7 → 14 → 30 → 60`일 단계로 늘어납니다. `외웠어요`·퀴즈 정답은 단계를 하나 올리고, `다시 볼래요`·퀴즈 오답은 간격을 1일로 되돌리며 숙련도를 한 단계 낮춥니다. 새 단어는 처음 평가하면 다음날 복습으로 시작합니다.
-- 날짜 경계는 기기 시간대의 **자정**입니다. 오늘 날짜가 된 단어는 하루가 지나도 계속 복습 대상으로 남아 밀린 복습을 놓치지 않습니다.
-- 홈의 **오늘의 복습** 카드에 `오늘 복습할 단어 N개`와 `복습 시작` 버튼이 나옵니다. 0개면 `오늘 복습할 단어가 없어요`로 표시됩니다.
-- `복습 시작`은 예정일이 지난 단어를 예정 시각이 이른 순서로 플래시카드에 올립니다. 카드마다 `외웠어요`/`다시 볼래요`를 고르면 다음 복습일이 바로 다시 잡힙니다.
-- 단어장 상세의 단어 행에는 `오늘 복습` / `N일 뒤 복습`처럼 다음 복습 안내가 붙습니다.
-- 힌트를 쓰고 스펠링을 맞힌 답은 점수에 넣지 않는 답이라 숙련도를 올리지 않고 내일 다시 냅니다.
-- 기존 앱에서 올라온 단어와 새로 추가·가져온 단어는 `next_review_at = 0`(바로 복습 가능)으로 시작합니다.
+- 단어마다 복습 예정일·간격·숙련도·마지막 복습 시각을 저장하고, 간격은 `1 → 3 → 7 → 14 → 30 → 60`일 단계로 늘어납니다. `외웠어요`·퀴즈 정답은 단계를 올리고 `다시 볼래요`·퀴즈 오답은 1일로 되돌립니다.
+- 날짜 경계는 기기 시간대의 **자정**이고, 예정일이 지난 단어는 하루가 지나도 계속 복습 대상으로 남습니다.
+- 홈의 **오늘의 복습** 카드에 `오늘 복습할 단어 N개`와 `복습 시작` 버튼이 나오고, 예정일이 지난 단어를 예정 시각이 이른 순서로 보여 줍니다. 단어 행에는 `오늘 복습` / `N일 뒤 복습`이 붙습니다.
+
+전체 규칙은 [SRS 복습 및 통계 규칙](https://github.com/hanjoongcho/vocabook/wiki/SRS-복습-및-통계-규칙)에 표로 정리했습니다.
 
 ### 오답 노트 · 집중 복습
 
-- 4지선다 퀴즈와 스펠링 퀴즈에서 틀린 단어가 오답 노트에 쌓입니다(스펠링은 입력한 철자를 `마지막 선택`으로 남깁니다). 같은 단어를 또 틀리면 행은 하나로 두고 `누적 N회 오답`만 올라갑니다.
-- 플래시카드에서 `다시 볼래요`를 누른 단어도 오답 노트에 함께 모입니다.
-- 홈과 단어장 상세의 **오답 노트** 카드에서 복습 대기 중인 오답 수(`오답 12개`)를 보고 바로 들어갑니다. 오답이 없으면 `복습할 오답이 없어요`로 표시합니다.
-- 오답 노트는 누적 오답이 많은 순서로 단어·뜻·누적 횟수·마지막 오답 날짜·마지막에 고른 보기를 보여 줍니다.
-- 항목마다 **복습 완료**로 해제할 수 있고, 확인 다이얼로그를 거쳐 **전체 비우기**도 할 수 있습니다. 해제해도 누적 횟수 이력은 남습니다.
-- **집중 복습**은 복습 대기 중인 오답에서 중복 없이 최대 10문제를 냅니다. 보기는 전체 단어에서 채우고, 맞히면 그 단어를 오답 노트에서 해제하며 틀리면 누적 횟수가 올라갑니다.
-- 끝나면 `오답 복습 결과`로 정답 수·정확도를 보여 주고, 오답 노트로 돌아가거나 다시 복습할 수 있습니다.
-- 전체 단어가 4개보다 적으면 보기를 만들 수 없다고 안내합니다.
+- 퀴즈에서 틀린 단어와 플래시카드에서 `다시 볼래요`를 누른 단어가 오답 노트에 모입니다. 같은 단어를 또 틀리면 행은 하나로 두고 누적 횟수만 올라갑니다.
+- 홈과 단어장 상세의 **오답 노트** 카드에서 복습 대기 중인 오답 수를 보고 들어가, 항목마다 `복습 완료`로 해제하거나 `전체 비우기`로 한 번에 해제합니다(해제해도 누적 이력은 남음).
+- **집중 복습**은 복습 대기 중인 오답에서 중복 없이 최대 10문제를 4지선다로 냅니다. 맞히면 목록에서 해제되고, 틀리면 누적 횟수가 올라갑니다.
 
 ### 학습 통계 대시보드
 
-- 홈의 **학습 통계** 카드를 누르면 대시보드가 열립니다. 최근 학습 흐름과 정답률을 한 화면에서 볼 수 있습니다.
-- **일별 학습량 막대 그래프**: `최근 7일` / `최근 30일`을 고를 수 있고, 막대 높이는 그날 퀴즈로 푼 문제와 플래시카드로 본 카드를 더한 값입니다. 오늘 아직 학습하지 않았으면 오늘 막대는 0으로 나옵니다. 차트는 외부 라이브러리 없이 Compose `Canvas`로 그립니다(`Room DB v4`의 `study_logs`).
-- **정답률**: 지금까지 전체 정답률과 최근 7일 정답률을 보여 줍니다. 힌트를 쓰고 맞힌 답은 퀴즈 점수 규칙과 같이 정답에 넣지 않습니다.
-- **연속 학습일(streak)**: 오늘 기록이 있으면 오늘부터, 없으면 어제부터 거슬러 올라가며 학습한 날을 셉니다. 오늘 아직 학습하지 않아도 어제까지 이어졌으면 끊기지 않습니다. **총 학습일**은 기록이 있는 날의 수입니다.
-- **단어장별 암기율**: 단어장마다 `외운 단어 / 전체 단어`와 퍼센트를 보여 줍니다.
+- 홈의 **학습 통계** 카드로 열고, 일별 학습량 막대 그래프를 `최근 7일` / `최근 30일`로 바꿔 봅니다. 막대 높이는 그날 퀴즈로 푼 문제와 플래시카드로 본 카드를 더한 값입니다(Compose `Canvas`로 직접 그림).
+- 전체·최근 7일 **정답률**, **연속 학습일**(오늘 기록이 없어도 어제까지 이어졌으면 끊기지 않음), **총 학습일**, **단어장별 암기율**을 함께 보여 줍니다.
 - 퀴즈·집중 복습·플래시카드(오늘의 복습 포함)를 한 판 마치면 그날 기록에 판 단위 요약이 더해집니다(문제별 저장 없음).
-- 학습 기록이 하나도 없으면 그래프 대신 빈 상태 안내를 보여 줍니다.
+
+계산 방식은 [SRS 복습 및 통계 규칙 › 학습 통계 계산](https://github.com/hanjoongcho/vocabook/wiki/SRS-복습-및-통계-규칙#7-학습-통계-계산)에 있습니다.
 
 ### 다국어 지원 (한국어 · English)
 
-- 화면의 모든 문구가 `res/values/strings.xml`(한국어)과 `res/values-en/strings.xml`(영어)에 있습니다. 기기 언어가 영어면 영어 문구로, 그 밖에는 한국어 문구로 보입니다. 로케일을 강제하지 않습니다.
-- Android 13(API 33) 이상에서는 **앱별 언어 설정**도 쓸 수 있습니다. `res/xml/locales_config.xml`에 `ko`·`en`을 등록하고 `AndroidManifest.xml`의 `android:localeConfig`로 연결했으므로, 시스템 설정의 **설정 → 앱 → vocabook → 언어**에서 앱 언어만 따로 고를 수 있습니다.
-- 스낵바·다이얼로그·`contentDescription`(접근성)·CSV 파일 이름·오답 노트의 날짜 형식까지 모두 리소스를 씁니다. 날짜는 기기 언어의 형식(`date_pattern`)으로, 요일 머리글은 화면 언어로 표시됩니다.
-- 영어 문구가 길어져도 홈 학습 카드·단어장 상세 버튼·퀴즈 보기·통계 칩이 어색하게 잘리지 않도록 `maxLines`·`overflow`·`weight`를 점검했습니다.
-- 두 파일의 **키 집합과 포맷 인자(`%1$d`, `%2$s`, `%%`)가 1:1로 같은지** `StringsResourceParityTest`가 검사하고, `EnglishResourcesTest`·`KoreanResourcesTest`(Robolectric)가 `en`·`ko` 로캘에서 실제로 영어·한국어 문구가 선택되는지 확인합니다. 문구를 추가할 때는 두 파일을 함께 고쳐야 테스트가 통과합니다.
+- 모든 화면 문구가 `res/values/strings.xml`(한국어)과 `res/values-en/strings.xml`(영어)에 있고, 앱은 로케일을 강제하지 않습니다. 기기 언어가 영어면 영어로, 그 밖에는 한국어로 보입니다.
+- Android 13(API 33) 이상에서는 **설정 → 앱 → vocabook → 언어**에서 앱 언어만 따로 고를 수 있고, 두 파일의 키·포맷 인자가 1:1로 같은지와 `en`·`ko` 로캘의 실제 문구 선택을 테스트가 검사합니다.
 
-## 다운로드 · 설치
+## 기술 스택
 
-- 아직 GitHub Release가 없습니다. 서명 APK는 `v*` 태그를 푸시하면 GitHub Actions(`Release APK`)가 빌드해 Release에 첨부합니다.
-- 최소 지원 버전은 Android 8.0(API 26)입니다.
-- 직접 빌드하려면 Android Studio에서 이 저장소를 열고 `Run`을 실행하거나, 아래 명령으로 디버그 APK를 만듭니다.
+Kotlin 2.4.21과 Jetpack Compose(Material 3) 기반의 MVVM 앱입니다. 단어·오답·복습 일정·학습 기록은 모두 기기 안 Room 2.8.5(DB v4)에만 저장하고, 빌드는 Android Gradle Plugin 9.4.1·Gradle 9.6.0·JDK 17에 `compileSdk` 37 / `minSdk` 26이며, 테스트는 JUnit·Robolectric 기반 JVM 테스트 16개 클래스(`@Test` 128개)입니다.
 
-```bash
-./gradlew assembleDebug
-# app/build/outputs/apk/debug/app-debug.apk
-```
-
-## 빌드 · 테스트
-
-| 항목 | 값 |
-| --- | --- |
-| 언어 | Kotlin 2.4.21 |
-| UI | Jetpack Compose (BOM 2026.09.00), Material 3 1.4.0, material-icons-extended 1.7.8 |
-| 아키텍처 | MVVM — `AndroidViewModel` + `StateFlow<VocabookUiState>` 단방향 상태 관리, 단일 모듈 `:app` |
-| 빌드 | Android Gradle Plugin 9.4.1, Gradle 9.6.0, JDK 17 |
-| SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 |
-| 데이터 | Room 2.8.5 + KSP 2.3.15 (`vocabook.db`, `decks`·`words`·`wrong_answers`·`study_logs` 테이블, DB 버전 4, `words`에 복습 일정 컬럼) |
-| 다국어 | 한국어 `values/`(기본) · 영어 `values-en/`, 앱별 언어 `res/xml/locales_config.xml`(`ko`·`en`) — 키·포맷 인자 1:1 검증 |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 128개(CSV·퀴즈·스펠링 규칙·입력 방식 저장·오답 규칙·복습 주기·학습 통계·문자열 리소스 키 일치·로캘별 문구 선택·Room DAO·마이그레이션), 모두 `app/src/test` |
-| 라이선스 | GPL-3.0 |
-
-```bash
-./gradlew testDebugUnitTest assembleDebug
-```
-
-릴리스 버전은 `app/build.gradle.kts`의 `appVersionCode` / `appVersionName` 기본값을 쓰고, 필요하면
-`-PversionCode=4 -PversionName=0.3.0`로 덮어쓸 수 있습니다. 서명은 `ANDROID_KEYSTORE_PATH`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 환경변수가 모두 있을 때만 켜집니다.
+의존성 버전과 DB 스키마·테스트·CI까지 담은 전체 표는 [아키텍처 및 DB 스키마 › 기술 스택](https://github.com/hanjoongcho/vocabook/wiki/아키텍처-및-DB-스키마#2-기술-스택)에 있습니다.
 
 ## 프로젝트 구조
 
-```text
-app/src/main/java/me/blog/korn123/vocabook/
-├── VocabookApplication.kt   # 수동 DI 진입점 (Room DB → Repository)
-├── MainActivity.kt          # Compose 진입점, ViewModel 연결
-├── model/                   # 순수 Kotlin 모델·상태 (Deck, Word, Screen, 퀴즈 세션·입력 방식, UiState)
-├── domain/                  # 순수 Kotlin 규칙 (CsvCodec, QuizEngine, ReviewScheduler, SpellingRules, StudyStats, WrongAnswerRules) — Android 의존 없음
-├── data/                    # VocabookRepository + Room DAO·Entity·Database, StudyStatsRepository, QuizInputModeStore(SharedPreferences)
-└── ui/                      # Compose 화면, VocabookViewModel, 테마
+`app` 단일 모듈을 `ui` / `domain` / `data` / `model` 네 패키지로 나눴습니다. 순수 Kotlin 규칙은 `domain`, Room Entity·DAO와 Repository 구현은 `data`, Compose 화면과 ViewModel은 `ui`에 있습니다.
 
-app/src/main/res/
-├── values/strings.xml        # 한국어(기본) UI 문구 — 모든 키의 원본
-├── values-en/strings.xml     # 영어 UI 문구 — values와 1:1(키·포맷 인자 동일)
-└── xml/locales_config.xml    # Android 13+ 앱별 언어 설정(ko·en)
+폴더 전체 구성은 [아키텍처 및 DB 스키마 › 저장소 구조](https://github.com/hanjoongcho/vocabook/wiki/아키텍처-및-DB-스키마#3-저장소-구조), 패키지별 파일과 계층 규칙은 [패키지 구조](https://github.com/hanjoongcho/vocabook/wiki/아키텍처-및-DB-스키마#4-패키지-구조)에 정리해 두었습니다. 작업 컨벤션은 [AGENTS.md](./AGENTS.md)에 있습니다.
+
+## 빌드 · 테스트
+
+Android SDK(플랫폼 37)와 JDK 17이 필요합니다.
+
+```bash
+./gradlew testDebugUnitTest     # 단위 테스트 (CSV, 퀴즈, 스펠링, 복습 주기, 학습 통계, 오답 규칙, Room·마이그레이션, 문자열 리소스)
+./gradlew assembleDebug        # 디버그 APK → app/build/outputs/apk/debug/
+./gradlew assembleRelease      # 릴리스 APK → app/build/outputs/apk/release/
 ```
 
-자세한 계층 규칙·DB 스키마·문자열 규약은 [AGENTS.md](./AGENTS.md)에 정리해 두었습니다.
+릴리스 빌드는 `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 네 환경 변수가 모두 있을 때만 서명됩니다. 버전은 `-PversionCode`, `-PversionName`으로 덮어쓸 수 있고, 값이 없으면 `versionCode 4`, `versionName 0.3.0`으로 빌드됩니다.
+
+```bash
+./gradlew assembleRelease -PversionCode=5 -PversionName=0.4.0
+```
+
+## 릴리스 배포
+
+지금까지의 릴리스 태그·날짜·주요 변경사항은 [릴리스 히스토리](https://github.com/hanjoongcho/vocabook/wiki/릴리스-히스토리)에 정리해 두었습니다. `v*` 형식의 SemVer 태그를 푸시하면 `.github/workflows/vocabook-release-apk.yml`이 JDK 17·SDK 37을 준비하고 `./gradlew testDebugUnitTest assembleRelease`를 실행한 뒤, `apksigner`로 서명을 검증하고 태그 이름으로 GitHub Release를 만들어 APK와 자동 생성된 릴리스 노트를 첨부합니다.
+
+```bash
+git tag v0.4.0
+git push origin v0.4.0
+```
+
+수동 실행(`workflow_dispatch`)에서는 `release_tag` 입력에 태그를 넣으면 같은 과정을 거치고, 비워 두면 APK 아티팩트만 업로드합니다. 필요한 시크릿은 `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` 네 가지입니다.
 
 ## 로드맵
 
-MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행합니다.
+MVP 이후 기능은 저장소 이슈로 등록해 순서대로 진행했습니다.
 
 1. ~~오답 노트 및 집중 복습 모드~~ — 구현 완료
 2. ~~스펠링 직접 입력 퀴즈 모드~~ — 구현 완료
