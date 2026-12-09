@@ -113,8 +113,7 @@
 
 ## 기술 스택
 
-Kotlin 2.4.21과 Jetpack Compose(Material 3) 기반의 MVVM 앱입니다. 단어·오답·복습 일정·학습 기록은 모두 기기 안 Room 2.8.5(DB v4)에만 저장하고, 빌드는 Android Gradle Plugin 9.4.1·Gradle 9.6.0·JDK 17에 `compileSdk` 37 / `minSdk` 26이며, 테스트는 JUnit·Robolectric 기반 JVM 테스트 20개 클래스(`@Test` 145개)입니다.
-Kotlin 2.4.21과 Jetpack Compose(Material 3) 기반의 MVVM 앱입니다. 단어·오답·복습 일정·학습 기록은 모두 기기 안 Room 2.8.5(DB v4)에만 저장하고, 학습자 프로필(이름·사진)은 `SharedPreferences`와 앱 내부 저장소에 둡니다. 빌드는 Android Gradle Plugin 9.4.1·Gradle 9.6.0·JDK 17에 `compileSdk` 37 / `minSdk` 26이며, 테스트는 JUnit·Robolectric 기반 JVM 테스트 19개 클래스(`@Test` 144개)입니다.
+Kotlin 2.4.21과 Jetpack Compose(Material 3) 기반의 MVVM 앱입니다. 단어·오답·복습 일정·학습 기록은 모두 기기 안 Room 2.8.5(DB v4)에만 저장하고, 학습자 프로필(이름·사진)은 `SharedPreferences`와 앱 내부 저장소에 둡니다. 빌드는 Android Gradle Plugin 9.4.1·Gradle 9.6.0·JDK 17에 `compileSdk` 37 / `minSdk` 26이며, 테스트는 JUnit·Robolectric 기반 JVM 테스트 22개 클래스(`@Test` 163개)입니다.
 
 의존성 버전과 DB 스키마·테스트·CI까지 담은 전체 표는 [아키텍처 및 DB 스키마 › 기술 스택](https://github.com/hanjoongcho/vocabook/wiki/아키텍처-및-DB-스키마#2-기술-스택)에 있습니다.
 

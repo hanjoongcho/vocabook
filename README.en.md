@@ -113,8 +113,7 @@ How each number is computed is in [SRS & Stats Rules › Study stats](https://gi
 
 ## Tech stack
 
-An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4), while the learner profile (name and photo) lives in `SharedPreferences` and app-internal storage. The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 19 JUnit and Robolectric classes (144 `@Test` methods).
-An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4). The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 20 JUnit and Robolectric classes (145 `@Test` methods).
+An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4), while the learner profile (name and photo) lives in `SharedPreferences` and app-internal storage. The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 22 JUnit and Robolectric classes (163 `@Test` methods).
 
 The full table, covering dependency versions, the DB schema, tests and CI, is in [Architecture & Database › Tech stack](https://github.com/hanjoongcho/vocabook/wiki/Architecture-and-Database#2-tech-stack).
 

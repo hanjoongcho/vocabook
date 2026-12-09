@@ -29,11 +29,11 @@
 | 빌드 | AGP 9.4.1, Gradle 9.6.0, JDK 17 | `gradle/wrapper/gradle-wrapper.properties`, `app/build.gradle.kts` |
 | SDK | `compileSdk` 37 / `targetSdk` 37 / `minSdk` 26 | `app/build.gradle.kts` |
 | 네임스페이스 | `me.blog.korn123.vocabook` (`applicationId` 동일) | `app/build.gradle.kts` |
-| 버전 | `versionCode` 4 / `versionName` `0.3.0` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
+| 버전 | `versionCode` 6 / `versionName` `0.5.0` (기본값, `-PversionCode` / `-PversionName`으로 덮어씀) | `app/build.gradle.kts` |
 | 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` · `study_logs` (버전 4), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
 | 다국어 | 한국어 `values/`(기본) · 영어 `values-en/` 1:1, 앱별 언어(Android 13+) `res/xml/locales_config.xml`(`ko`·`en`) + 매니페스트 `android:localeConfig` | `app/src/main/res/values*/strings.xml`, `app/src/main/AndroidManifest.xml` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 145개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 163개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -201,8 +201,7 @@ app/src/main/res/
 ```
 
 - Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`, `StudyLogMigrationTest`).
-- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 144개입니다.
-- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소·기초 단어장 시드)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 145개입니다.
+- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소·기초 단어장 시드)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 163개입니다.
 - 기초 단어장 시드는 `StarterDeckContentTest`(콘텐츠 규칙)·`StarterDeckSeedTest`(빈 DB·빠진 권·깃발·중단 후 재시도)·`StarterDeckSeedCallbackTest`(새 설치 `onCreate`)가 확인합니다. `VocabookApplication.onCreate`가 시드를 부르므로 이 테스트들은 `@Config(application = Application::class)`로 앱 콜백을 끄고 직접 시드합니다.
 - 학습 통계 규칙은 순수 JVM 테스트(`StudyStatsTest`)로 날짜 경계·빈 날 0 채우기·streak·정답률·빈 데이터를 고정하고, 저장 경로는 `StudyLogRoomTest`가 실제 SQLite에서 날짜별 누적을 확인합니다.
 - 복습 주기 규칙은 순수 JVM 테스트(`ReviewSchedulerTest`)로 간격·숙련도·`Asia/Seoul` 날짜 경계·오늘 복습 대상 필터링을 고정하고, 저장소 경로는 `ReviewRoomTest`가 실제 SQLite에서 확인합니다.
@@ -281,6 +280,7 @@ app/src/main/res/
 
 - 혼자 쓰는 단어장이라 프로필은 하나입니다. 이름과 사진 경로는 `data/LearnerProfileStore.kt`의 `SharedPreferencesLearnerProfileStore`가 `SharedPreferences`(`vocabook_prefs`, 키 `learner_name`·`learner_photo_path`)에 저장하고, 사진 파일은 `filesDir/vocabook_profile/`에 둡니다.
 - 사진은 저장소 권한 없이 안드로이드 사진 선택기(`ActivityResultContracts.PickVisualMedia`)로 고르고, 고른 Uri는 `FileLearnerPhotoFiles.import()`가 긴 변 512px 이하 JPEG로 복사합니다(EXIF 회전은 픽셀에 반영). 저장할 때마다 `File.createTempFile()`로 새 이름을 쓰므로 같은 경로의 이전 이미지가 다시 그려지는 캐시 문제가 없고, 사진을 바꾸거나 `clearPhoto()`하면 이전 파일을 지웁니다.
+- 사진 디코드는 `decodeBounded()`가 맡습니다. 크기만 재는 첫 디코드(`inJustDecodeBounds = true`)에서 `BitmapFactory.decodeStream()`은 **실기기에서 늘 `null`을 돌려주고** `outWidth`·`outHeight`만 채우므로, 그 반환값을 "읽지 못했다"로 보면 안 됩니다. 스트림을 열었는지와 채워진 크기로만 판단하고, Robolectric은 그 자리에서 더미 Bitmap을 돌려줘 버그를 가리므로 `LearnerPhotoFilesTest`가 실기기 동작을 흉내 내는 디코드 함수로 이 규칙을 확인합니다.
 - 화면은 `VocabookUiState.learnerName`(문자열)과 `VocabookViewModel.learnerPhoto`(`ImageBitmap?`)를 씁니다. `model/`은 androidx를 모르므로 Bitmap은 ui 계층(ViewModel)에만 두고, `VocabookApp`·`MainActivity`가 `ImageBitmap`을 받아 그립니다. 사진 디코드는 IO 디스패처에서 한 번만 하고, 다이얼로그 미리보기는 `decodeLearnerPhotoPreview()`로 고른 Uri를 바로 줄여 읽습니다.
 - 이름이 비어 있으면 홈 카드가 `학습자 프로필 설정`, 설정돼 있으면 `○○님의 단어장`(`profile_greeting`)입니다. 이름은 퀴즈 결과(`quiz_result_title_named`·`quiz_result_perfect_named` 등)와 플래시카드 완료 화면(`flashcard_result_title_named`·`flashcard_result_praise_named`)에서만 불리며, 빈 이름이면 기존 일반 문구를 그대로 씁니다.
 - 플래시카드는 마지막 카드를 넘기면 `Screen.FlashcardResult`(완료 화면)로 바뀌고, 끝난 판은 `uiState.flashcard`에 그대로 남겨 본 카드 수·새로 외운 수를 보여 줍니다. 뒤로 가기는 `goBack()`이 그 판의 단어장 상세(없으면 홈)로 돌려보냅니다.
