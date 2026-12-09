@@ -69,6 +69,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -3468,11 +3469,24 @@ private fun LearnerProfileDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                LearnerAvatar(
-                    photo = shownPhoto,
-                    size = 80.dp,
-                    contentDescription = stringResource(R.string.profile_photo_description),
-                )
+                // 사진을 읽는 동안(자르기 화면이 열리기 전) 아무것도 안 바뀐 것처럼 보이지 않게 표시합니다.
+                if (pickedPhoto != null && cropSource == null) {
+                    Box(
+                        modifier = Modifier.size(80.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            strokeWidth = 3.dp,
+                        )
+                    }
+                } else {
+                    LearnerAvatar(
+                        photo = shownPhoto,
+                        size = 80.dp,
+                        contentDescription = stringResource(R.string.profile_photo_description),
+                    )
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
