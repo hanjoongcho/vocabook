@@ -2,7 +2,6 @@ package me.blog.korn123.vocabook.ui
 
 import android.app.Application
 import android.net.Uri
-import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
@@ -18,6 +17,7 @@ import kotlinx.coroutines.withContext
 import me.blog.korn123.vocabook.VocabookApplication
 import me.blog.korn123.vocabook.data.LearnerProfile
 import me.blog.korn123.vocabook.data.LearnerProfileStore
+import me.blog.korn123.vocabook.data.PhotoCropTransform
 import me.blog.korn123.vocabook.data.QuizInputModeStore
 import me.blog.korn123.vocabook.data.StudyStatsRepository
 import me.blog.korn123.vocabook.data.VocabookRepository
@@ -43,9 +43,6 @@ import me.blog.korn123.vocabook.model.WrongNote
 import me.blog.korn123.vocabook.model.WrongReviewState
 import java.time.ZoneId
 import kotlin.random.Random
-
-/** 학습자 프로필 저장 흐름을 Logcat에서 한 태그로 모아 보기 위한 태그입니다. */
-private const val TAG = "VocabookProfile"
 
 class VocabookViewModel @JvmOverloads constructor(
     application: Application,
@@ -663,37 +660,28 @@ class VocabookViewModel @JvmOverloads constructor(
     /**
      * 학습자 프로필(이름·사진)을 저장합니다.
      *
-     * [pickedPhoto]가 있으면 그 사진을 앱 내부 저장소로 복사해 쓰고, [removePhoto]이면 저장된 사진을 지웁니다.
+     * [pickedPhoto]가 있으면 그 사진을 [crop]이 고른 위치·배율로 잘라 앱 내부 저장소에 쓰고, [removePhoto]이면 저장된 사진을 지웁니다.
      * 이름은 앞뒤 공백을 지워 저장하고, 사진 파일을 읽지 못하면 이름만 저장하고 실패를 알립니다.
      */
     fun saveLearnerProfile(
         name: String,
         pickedPhoto: Uri?,
         removePhoto: Boolean,
+        crop: PhotoCropTransform = PhotoCropTransform(),
     ) {
-        Log.d(TAG, "saveLearnerProfile: nameLen=${name.length}, pickedPhoto=$pickedPhoto, removePhoto=$removePhoto")
         viewModelScope.launch {
             val saved =
                 withContext(Dispatchers.IO) {
                     if (removePhoto) {
                         learnerProfileStore.clearPhoto()
                     }
-                    val photoSaved = pickedPhoto == null || learnerProfileStore.savePhoto(pickedPhoto) != null
+                    val photoSaved = pickedPhoto == null || learnerProfileStore.savePhoto(pickedPhoto, crop) != null
                     ProfileSaveResult(profile = learnerProfileStore.saveName(name), photoSaved = photoSaved)
                 }
             val bitmap =
                 saved.profile.photoPath?.let { path ->
                     withContext(Dispatchers.IO) { learnerProfileStore.loadPhotoBitmap(path) }
                 }
-            Log.d(
-                TAG,
-                "saveLearnerProfile: 저장 결과 photoSaved=${saved.photoSaved}, " +
-                    "photoPath=${saved.profile.photoPath}, loadedBitmap=${bitmap != null}, " +
-                    "nameLen=${saved.profile.name.length}",
-            )
-            if (!saved.photoSaved) {
-                Log.w(TAG, "saveLearnerProfile: 사진을 저장하지 못했습니다 pickedPhoto=$pickedPhoto")
-            }
             _learnerPhoto.value = bitmap?.asImageBitmap()
             _uiState.update {
                 it.copy(

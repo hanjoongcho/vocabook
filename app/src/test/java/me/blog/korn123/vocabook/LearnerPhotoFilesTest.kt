@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import me.blog.korn123.vocabook.data.FileLearnerPhotoFiles
+import me.blog.korn123.vocabook.data.LearnerPhotoCrop
 import me.blog.korn123.vocabook.data.LearnerPhotoFiles
+import me.blog.korn123.vocabook.data.PhotoCropTransform
 import me.blog.korn123.vocabook.data.decodeBounded
 import me.blog.korn123.vocabook.data.sampleSizeFor
 import org.junit.Assert.assertEquals
@@ -65,6 +67,41 @@ class LearnerPhotoFilesTest {
         assertNotNull(first)
         assertNotNull(second)
         assertNotEquals(first, second)
+    }
+
+    @Test
+    fun import_withACrop_savesTheChosenSquareAtTheAvatarSize() {
+        val source = writeBandedPhoto()
+
+        val path = photoFiles.import(Uri.fromFile(source), PhotoCropTransform(zoom = 3f, offsetX = 1f))
+
+        assertNotNull(path)
+        val decoded = photoFiles.decode(path!!)
+        assertNotNull(decoded)
+        assertEquals(LearnerPhotoCrop.OUTPUT_SIZE, decoded!!.width)
+        assertEquals(LearnerPhotoCrop.OUTPUT_SIZE, decoded.height)
+        // 사진을 오른쪽 끝까지 밀고 세 배 키웠으니 사진 왼쪽 띠(빨강)만 남습니다.
+        val center = decoded.getPixel(decoded.width / 2, decoded.height / 2)
+        assertTrue(
+            "사진 왼쪽 띠가 남아야 합니다: ${Integer.toHexString(center)}",
+            Color.red(center) > 160 && Color.green(center) < 100 && Color.blue(center) < 100,
+        )
+    }
+
+    @Test
+    fun import_atDefaultCrop_keepsTheCenterOfThePhoto() {
+        val source = writeBandedPhoto()
+
+        val path = photoFiles.import(Uri.fromFile(source))
+
+        assertNotNull(path)
+        val decoded = photoFiles.decode(path!!)
+        assertNotNull(decoded)
+        val center = decoded!!.getPixel(decoded.width / 2, decoded.height / 2)
+        assertTrue(
+            "가운데 띠가 남아야 합니다: ${Integer.toHexString(center)}",
+            Color.green(center) > 160 && Color.red(center) < 100 && Color.blue(center) < 100,
+        )
     }
 
     @Test
@@ -145,6 +182,29 @@ class LearnerPhotoFilesTest {
         assertEquals(2, sampleSizeFor(1200, 900, 512))
         assertEquals(4, sampleSizeFor(2400, 1800, 512))
         assertEquals(1, sampleSizeFor(0, 0, 512))
+    }
+
+    /** 빨강·초록·파랑 띠가 가로로 놓인 1200×900 PNG 사진을 만들어 `file://` Uri를 돌려줍니다. */
+    private fun writeBandedPhoto(): File {
+        val width = 1200
+        val height = 900
+        val pixels = IntArray(width * height)
+        for (x in 0 until width) {
+            val color =
+                when {
+                    x < 400 -> Color.RED
+                    x < 800 -> Color.GREEN
+                    else -> Color.BLUE
+                }
+            for (y in 0 until height) {
+                pixels[y * width + x] = color
+            }
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        val file = File(context.cacheDir, "banded_${width}x$height.png")
+        FileOutputStream(file).use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
+        return file
     }
 
     /** 사진 파일을 하나 만들어 그 `file://` Uri를 돌려줍니다. */

@@ -1,8 +1,8 @@
 package me.blog.korn123.vocabook.ui
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.speech.tts.TextToSpeech
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -82,6 +84,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,17 +94,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -114,11 +124,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.min
+import kotlin.math.roundToInt
 import me.blog.korn123.vocabook.R
+import me.blog.korn123.vocabook.data.LearnerPhotoCrop
+import me.blog.korn123.vocabook.data.PhotoCropTransform
 import me.blog.korn123.vocabook.data.decodeLearnerPhotoPreview
 import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.domain.ReviewScheduler
@@ -181,7 +199,7 @@ fun VocabookApp(
     onAdvanceWrongReview: () -> Unit,
     onReleaseWrongAnswer: (Long) -> Unit,
     onClearWrongAnswers: (Long?) -> Unit,
-    onSaveLearnerProfile: (String, Uri?, Boolean) -> Unit,
+    onSaveLearnerProfile: (String, Uri?, Boolean, PhotoCropTransform) -> Unit,
     onImportCsv: (Long, String) -> Unit,
     onBuildCsv: suspend (Long?) -> String,
     onNotifyExported: () -> Unit,
@@ -445,7 +463,7 @@ private fun HomeScreen(
     onQuizInputModeChange: (QuizInputMode) -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
     onOpenStats: () -> Unit,
-    onSaveLearnerProfile: (String, Uri?, Boolean) -> Unit,
+    onSaveLearnerProfile: (String, Uri?, Boolean, PhotoCropTransform) -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var renamingDeck by remember { mutableStateOf<DeckSummary?>(null) }
@@ -677,8 +695,8 @@ private fun HomeScreen(
         LearnerProfileDialog(
             initialName = state.learnerName,
             currentPhoto = learnerPhoto,
-            onSave = { name, pickedPhoto, removePhoto ->
-                onSaveLearnerProfile(name, pickedPhoto, removePhoto)
+            onSave = { name, pickedPhoto, removePhoto, crop ->
+                onSaveLearnerProfile(name, pickedPhoto, removePhoto, crop)
                 showProfileDialog = false
             },
             onDismiss = { showProfileDialog = false },
@@ -3366,49 +3384,74 @@ private fun TextInputDialog(
     )
 }
 
-/** 다이얼로그 미리보기 사진의 긴 변 길이(px)입니다. 아바타(80dp)보다 조금 크게 잡습니다. */
+/** 다이얼로그 미리보기 사진의 한 변 길이(px)입니다. 아바타(80dp)보다 조금 크게 잡습니다. */
 private const val PREVIEW_MAX_SIZE = 256
+
+/** 자르기 화면의 정사각형 뷰포트 한 변입니다. 작은 화면에서도 다이얼로그가 넘치지 않는 크기입니다. */
+private val CROP_VIEWPORT_SIZE = 264.dp
 
 /**
  * 학습자 프로필(사진·이름)을 고치는 다이얼로그입니다.
- * 사진을 고르면 바로 둥근 미리보기로 보여 주고, 저장을 눌러야 실제로 저장됩니다.
+ *
+ * 사진을 고르면 자르기 화면이 열려 위치·확대를 맞출 수 있고, 자른 결과를 둥근 미리보기로 보여 줍니다.
+ * 저장을 눌러야 실제로 저장됩니다.
  */
 @Composable
 private fun LearnerProfileDialog(
     initialName: String,
     currentPhoto: ImageBitmap?,
-    onSave: (String, Uri?, Boolean) -> Unit,
+    onSave: (String, Uri?, Boolean, PhotoCropTransform) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(initialName) }
     var pickedPhoto by remember { mutableStateOf<Uri?>(null) }
     var photoRemoved by remember { mutableStateOf(false) }
-    var preview by remember { mutableStateOf<ImageBitmap?>(null) }
+    var crop by remember { mutableStateOf(PhotoCropTransform()) }
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    var croppedPreview by remember { mutableStateOf<ImageBitmap?>(null) }
+    var showCropDialog by remember { mutableStateOf(false) }
 
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            Log.d("VocabookProfile", "picker: 갤러리 선택 결과 uri=$uri")
             if (uri != null) {
                 pickedPhoto = uri
                 photoRemoved = false
+                crop = PhotoCropTransform()
             }
         }
 
     LaunchedEffect(pickedPhoto) {
-        // 고른 사진은 사진 권한 없이 읽는 SAF Uri라 여기서 바로 줄여 읽습니다.
-        preview =
-            pickedPhoto?.let { uri ->
-                withContext(Dispatchers.IO) { decodeLearnerPhotoPreview(context, uri, PREVIEW_MAX_SIZE) }?.asImageBitmap()
+        // 고른 사진은 사진 권한 없이 읽는 SAF Uri라 여기서 바로 읽습니다. 저장할 때도 같은 회전 규칙을 씁니다.
+        croppedPreview = null
+        cropSource = null
+        val uri = pickedPhoto ?: return@LaunchedEffect
+        val source =
+            withContext(Dispatchers.IO) {
+                decodeLearnerPhotoPreview(context, uri, LearnerPhotoCrop.SOURCE_MAX_SIZE)
+            }
+        cropSource = source
+        // 사진을 읽었으면 곷바로 자르기 화면을 열어 위치를 맞추게 합니다.
+        if (source != null) showCropDialog = true
+    }
+
+    LaunchedEffect(cropSource, crop) {
+        val source = cropSource ?: return@LaunchedEffect
+        croppedPreview =
+            withContext(Dispatchers.Default) {
+                runCatching {
+                    LearnerPhotoCrop.cropSquareBitmap(source, crop, PREVIEW_MAX_SIZE).asImageBitmap()
+                }.getOrNull()
             }
     }
 
     val shownPhoto =
         when {
-            pickedPhoto != null -> preview
+            pickedPhoto != null -> croppedPreview
             photoRemoved -> null
             else -> currentPhoto
         }
+    val canAdjustPhoto = pickedPhoto != null && cropSource != null
     val canRemovePhoto =
         when {
             pickedPhoto != null -> true
@@ -3430,7 +3473,10 @@ private fun LearnerProfileDialog(
                     size = 80.dp,
                     contentDescription = stringResource(R.string.profile_photo_description),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
                     OutlinedButton(
                         onClick = {
                             picker.launch(
@@ -3447,6 +3493,18 @@ private fun LearnerProfileDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    if (canAdjustPhoto) {
+                        OutlinedButton(
+                            onClick = { showCropDialog = true },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.profile_photo_adjust),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     if (canRemovePhoto) {
                         TextButton(
@@ -3482,7 +3540,7 @@ private fun LearnerProfileDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, pickedPhoto, photoRemoved) }) {
+            TextButton(onClick = { onSave(name, pickedPhoto, photoRemoved, crop) }) {
                 Text(stringResource(R.string.action_save))
             }
         },
@@ -3490,6 +3548,175 @@ private fun LearnerProfileDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+
+    val source = cropSource
+    if (showCropDialog && source != null) {
+        LearnerPhotoCropDialog(
+            source = source,
+            initialCrop = crop,
+            onCancel = { showCropDialog = false },
+            onApply = { applied ->
+                crop = applied
+                showCropDialog = false
+            },
+        )
+    }
+}
+
+/**
+ * 사진을 옮기고 확대해 원형 아바타에 넣을 부분을 고르는 다이얼로그입니다.
+ *
+ * 흰 원 안이 실제 아바타에 들어가는 부분이고, 정사각형 네 모서리의 어두운 부분은 원형으로 잘려 나갑니다.
+ */
+@Composable
+private fun LearnerPhotoCropDialog(
+    source: Bitmap,
+    initialCrop: PhotoCropTransform,
+    onCancel: () -> Unit,
+    onApply: (PhotoCropTransform) -> Unit,
+) {
+    var crop by remember(source) { mutableStateOf(initialCrop) }
+    Dialog(
+        onDismissRequest = onCancel,
+        // 뷰포트 크기를 그대로 쓰려고 플랫폼 기본 폭 제한을 끄고 직접 가운데에 놓습니다.
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp,
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = stringResource(R.string.profile_crop_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LearnerPhotoCropViewport(
+                        source = source,
+                        crop = crop,
+                        onCropChange = { crop = it },
+                        modifier = Modifier.size(CROP_VIEWPORT_SIZE),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.profile_crop_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { crop = PhotoCropTransform() },
+                            enabled = crop != PhotoCropTransform(),
+                        ) {
+                            Text(stringResource(R.string.action_reset))
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                        TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+                        TextButton(onClick = { onApply(crop) }) { Text(stringResource(R.string.action_apply)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 정사각형 자르기 뷰포트입니다. 사진을 옮기고 확대한 모습을 그대로 그리고, 원 밖을 어둡게 가려 아바타 모양을 보여 줍니다.
+ */
+@Composable
+private fun LearnerPhotoCropViewport(
+    source: Bitmap,
+    crop: PhotoCropTransform,
+    onCropChange: (PhotoCropTransform) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val image = remember(source) { source.asImageBitmap() }
+    val sourceWidth = source.width
+    val sourceHeight = source.height
+    // 제스처는 오래 살아 있는 클로저에서 실행되므로 최신 상태를 상태로 감싸 읽습니다(pointerInput을 다시 만들지 않도록).
+    val latestCrop by rememberUpdatedState(crop)
+    val latestOnCropChange by rememberUpdatedState(onCropChange)
+
+    Canvas(
+        modifier =
+            modifier
+                .background(Color.Black)
+                .pointerInput(sourceWidth, sourceHeight) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        latestOnCropChange(
+                            LearnerPhotoCrop.applyGesture(
+                                current = latestCrop,
+                                sourceWidth = sourceWidth,
+                                sourceHeight = sourceHeight,
+                                viewportPx = size.width.toFloat(),
+                                zoomChange = zoom,
+                                panX = pan.x,
+                                panY = pan.y,
+                                focusX = centroid.x - size.width / 2f,
+                                focusY = centroid.y - size.height / 2f,
+                            ),
+                        )
+                    }
+                },
+    ) {
+        val viewport = min(size.width, size.height)
+        val baseScale = viewport / min(sourceWidth, sourceHeight)
+        val displayScale = baseScale * LearnerPhotoCrop.clampZoom(crop.zoom)
+        val displayWidth = sourceWidth * displayScale
+        val displayHeight = sourceHeight * displayScale
+        val centerX = size.width / 2f + LearnerPhotoCrop.clampOffset(crop.offsetX) * (displayWidth - viewport) / 2f
+        val centerY = size.height / 2f + LearnerPhotoCrop.clampOffset(crop.offsetY) * (displayHeight - viewport) / 2f
+        drawImage(
+            image = image,
+            srcOffset = IntOffset.Zero,
+            srcSize = IntSize(sourceWidth, sourceHeight),
+            dstOffset =
+                IntOffset(
+                    (centerX - displayWidth / 2f).roundToInt(),
+                    (centerY - displayHeight / 2f).roundToInt(),
+                ),
+            dstSize =
+                IntSize(
+                    displayWidth.roundToInt().coerceAtLeast(1),
+                    displayHeight.roundToInt().coerceAtLeast(1),
+                ),
+            filterQuality = FilterQuality.Medium,
+        )
+        // 원 밖(정사각형 모서리)은 원형 아바타에서 잘려 나가므로 어둡게 표시합니다.
+        val circleCenter = Offset(size.width / 2f, size.height / 2f)
+        val circleRadius = viewport / 2f
+        val scrim =
+            Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(Rect(Offset.Zero, Size(size.width, size.height)))
+                addOval(Rect(center = circleCenter, radius = circleRadius))
+            }
+        drawPath(path = scrim, color = Color.Black.copy(alpha = 0.56f))
+        val strokeWidth = 2.dp.toPx()
+        drawCircle(
+            color = Color.White,
+            radius = circleRadius - strokeWidth / 2f,
+            center = circleCenter,
+            style = Stroke(width = strokeWidth),
+        )
+    }
 }
 
 @Composable
