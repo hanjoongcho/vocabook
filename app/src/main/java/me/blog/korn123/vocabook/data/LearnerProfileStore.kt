@@ -6,11 +6,15 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/** 학습자 프로필 사진의 저장·읽기에서 예상하지 못한 실패를 Logcat에 남길 때 쓰는 태그입니다. */
+private const val TAG = "VocabookProfile"
 
 /**
  * 학습자 프로필(이름·사진)입니다. 혼자 쓰는 단어장이라 프로필은 하나만 둡니다.
@@ -44,11 +48,14 @@ interface LearnerProfileStore {
     fun saveName(name: String): LearnerProfile
 
     /**
-     * [uri]의 사진을 앱 내부 저장소에 저장하고 바뀐 프로필을 돌려줍니다.
+     * [uri]의 사진을 [crop]이 고른 위치·배율로 잘라 앱 내부 저장소에 저장하고 바뀐 프로필을 돌려줍니다.
      * 사진을 읽지 못하면 `null`이고 기존 사진·이름은 그대로 둡니다.
      * 사진을 바꾸면 이전 사진 파일은 지워 찌꺼기가 쌓이지 않게 합니다.
      */
-    fun savePhoto(uri: Uri): LearnerProfile?
+    fun savePhoto(
+        uri: Uri,
+        crop: PhotoCropTransform = PhotoCropTransform(),
+    ): LearnerProfile?
 
     /** 저장된 사진을 지우고 바뀐 프로필을 돌려줍니다. 사진 파일도 함께 지웁니다. */
     fun clearPhoto(): LearnerProfile
@@ -62,10 +69,14 @@ interface LearnerProfileStore {
 
 /** 프로필 사진 파일을 저장·삭제·디코드하는 좁은 인터페이스입니다. 테스트에서 가짜 구현으로 바꿔 끼웁니다. */
 interface LearnerPhotoFiles {
-    /** [uri]의 사진을 [maxSize]px 이하 JPEG로 저장하고 경로를 돌려줍니다. 읽지 못하면 `null`입니다. */
+    /**
+     * [uri]의 사진을 [crop]이 가리키는 정사각형으로 잘라 [outputSize]px JPEG로 저장하고 경로를 돌려줍니다.
+     * 읽지 못하면 `null`입니다.
+     */
     fun import(
         uri: Uri,
-        maxSize: Int = MAX_SIZE,
+        crop: PhotoCropTransform = PhotoCropTransform(),
+        outputSize: Int = LearnerPhotoCrop.OUTPUT_SIZE,
     ): String?
 
     /** [path] 파일을 지웁니다. `null`이거나 이미 없는 파일이면 아무 일도 하지 않습니다. */
@@ -78,7 +89,7 @@ interface LearnerPhotoFiles {
     ): Bitmap?
 
     companion object {
-        /** 아바타·미리보기에 충분하면서 메모리를 적게 쓰는 긴 변 길이(px)입니다. */
+        /** 저장된 아바타·미리보기를 읽을 때 쓰는 긴 변 길이(px)입니다. 저장 파일은 정사각형 512px입니다. */
         const val MAX_SIZE: Int = 512
     }
 }
@@ -102,8 +113,11 @@ class SharedPreferencesLearnerProfileStore(
         return load()
     }
 
-    override fun savePhoto(uri: Uri): LearnerProfile? {
-        val newPath = photoFiles.import(uri) ?: return null
+    override fun savePhoto(
+        uri: Uri,
+        crop: PhotoCropTransform,
+    ): LearnerProfile? {
+        val newPath = photoFiles.import(uri, crop) ?: return null
         val previousPath = load().photoPath
         preferences.edit().putString(KEY_LEARNER_PHOTO_PATH, newPath).apply()
         // 사진을 바꿨으면 이전 파일을 지워 한 장만 남깁니다.
@@ -135,11 +149,11 @@ class SharedPreferencesLearnerProfileStore(
 }
 
 /**
- * 고른 사진을 앱 내부 저장소(`filesDir/vocabook_profile/`)에 JPEG로 복사하는 구현입니다.
+ * 고른 사진을 [PhotoCropTransform]이 고른 위치로 잘라 앱 내부 저장소(`filesDir/vocabook_profile/`)에 JPEG로 저장합니다.
  *
- * 긴 변을 [LearnerPhotoFiles.MAX_SIZE]px 이하로 줄이고 EXIF 회전을 픽셀에 반영해 저장하므로,
- * 화면에서는 다시 회전을 계산하지 않습니다. 저장할 때마다 새 파일 이름을 만들어
- * 같은 경로의 이전 이미지를 다시 읽는 캐시 문제가 생기지 않게 합니다.
+ * EXIF 회전을 픽셀에 먼저 반영한 뒤 자르므로 다이얼로그 미리보기와 저장 결과가 같고, 저장 파일은 항상
+ * [LearnerPhotoCrop.OUTPUT_SIZE]px 정사각형이라 화면에서는 다시 회전·자르기를 계산하지 않습니다.
+ * 저장할 때마다 새 파일 이름을 만들어 같은 경로의 이전 이미지를 다시 읽는 캐시 문제가 생기지 않게 합니다.
  */
 class FileLearnerPhotoFiles(
     context: Context,
@@ -151,18 +165,31 @@ class FileLearnerPhotoFiles(
 
     override fun import(
         uri: Uri,
-        maxSize: Int,
-    ): String? =
-        runCatching {
-            val bitmap = decodeBounded({ context.contentResolver.openInputStream(uri) }, maxSize) ?: return null
-            val rotated = rotateBitmap(bitmap, readRotationDegrees(uri))
-            directory.mkdirs()
-            val file = File.createTempFile(FILE_PREFIX, FILE_SUFFIX, directory)
-            FileOutputStream(file).use { output ->
-                rotated.compress(Bitmap.CompressFormat.JPEG, jpegQuality, output)
-            }
-            file.absolutePath
-        }.getOrNull()
+        crop: PhotoCropTransform,
+        outputSize: Int,
+    ): String? {
+        // 자르기 전에 넉넉히 읽어([LearnerPhotoCrop.SOURCE_MAX_SIZE]) 확대한 부분도 선명하게 남깁니다.
+        val bitmap =
+            runCatching {
+                decodeBounded({ context.contentResolver.openInputStream(uri) }, LearnerPhotoCrop.SOURCE_MAX_SIZE)
+            }.onFailure { error ->
+                Log.e(TAG, "import: 사진을 읽지 못했습니다 uri=$uri", error)
+            }.getOrNull() ?: return null
+        val saved =
+            runCatching {
+                val rotated = rotateBitmap(bitmap, readRotationDegrees(uri))
+                val cropped = LearnerPhotoCrop.cropSquareBitmap(rotated, crop, outputSize)
+                directory.mkdirs()
+                val file = File.createTempFile(FILE_PREFIX, FILE_SUFFIX, directory)
+                FileOutputStream(file).use { output ->
+                    cropped.compress(Bitmap.CompressFormat.JPEG, jpegQuality, output)
+                }
+                file
+            }.onFailure { error ->
+                Log.e(TAG, "import: 사진 저장 실패 uri=$uri", error)
+            }.getOrNull() ?: return null
+        return saved.absolutePath
+    }
 
     override fun delete(path: String?) {
         if (path == null) return
@@ -172,7 +199,11 @@ class FileLearnerPhotoFiles(
     override fun decode(
         path: String,
         maxSize: Int,
-    ): Bitmap? = runCatching { decodeBounded({ File(path).inputStream() }, maxSize) }.getOrNull()
+    ): Bitmap? =
+        runCatching { decodeBounded({ File(path).inputStream() }, maxSize) }
+            .onFailure { error ->
+                Log.e(TAG, "decode: 파일 디코드 실패 path=$path", error)
+            }.getOrNull()
 
     /** 고른 사진의 EXIF 회전 값을 읽습니다. 읽지 못하면 0도입니다. */
     private fun readRotationDegrees(uri: Uri): Int =
@@ -191,7 +222,11 @@ class FileLearnerPhotoFiles(
     }
 }
 
-/** [uri]의 사진을 [maxSize]px 이하로 디코드합니다. 다이얼로그 미리보기도 같은 규칙을 씁니다. */
+/**
+ * [uri]의 사진을 EXIF 회전까지 반영해 [maxSize]px 이하로 디코드합니다. 자르기 다이얼로그의 원본으로 씁니다.
+ *
+ * 저장할 때도 같은 회전·자르기 순서를 쓰므로, 다이얼로그에서 고른 위치가 저장 결과와 같습니다.
+ */
 fun decodeLearnerPhotoPreview(
     context: Context,
     uri: Uri,
@@ -199,9 +234,13 @@ fun decodeLearnerPhotoPreview(
 ): Bitmap? =
     runCatching {
         val resolver = context.applicationContext.contentResolver
-        val bitmap = decodeBounded({ resolver.openInputStream(uri) }, maxSize) ?: return null
+        val bitmap =
+            decodeBounded({ resolver.openInputStream(uri) }, maxSize)
+                ?: return@runCatching null
         val degrees = resolver.openInputStream(uri)?.use { readRotationDegrees(it) } ?: 0
         rotateBitmap(bitmap, degrees)
+    }.onFailure { error ->
+        Log.e(TAG, "preview: 사진을 읽지 못했습니다 uri=$uri", error)
     }.getOrNull()
 
 /**
@@ -211,15 +250,33 @@ fun decodeLearnerPhotoPreview(
 internal fun decodeBounded(
     open: () -> InputStream?,
     maxSize: Int,
+): Bitmap? =
+    decodeBounded(open, maxSize) { stream, options ->
+        BitmapFactory.decodeStream(stream, null, options)
+    }
+
+/**
+ * 디코드 함수를 바꿔 끼울 수 있는 형태입니다.
+ *
+ * 크기만 재는 첫 디코드(`inJustDecodeBounds = true`)에서는 `BitmapFactory`가 **실기기에서 늘 `null`을 돌려주고**
+ * [BitmapFactory.Options]의 `outWidth`·`outHeight`만 채우므로, 그 반환값을 성공·실패로 보면 안 됩니다.
+ * 실기기의 그 동작을 흉내 내는 테스트가 이 형태를 씁니다.
+ */
+internal fun decodeBounded(
+    open: () -> InputStream?,
+    maxSize: Int,
+    decode: (InputStream, BitmapFactory.Options) -> Bitmap?,
 ): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    open()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+    val boundsStream = open() ?: return null
+    // 크기만 재는 디코드는 Bitmap 대신 [bounds]를 채웁니다. 반환값 대신 채워진 크기를 봅니다.
+    boundsStream.use { decode(it, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val options =
         BitmapFactory.Options().apply {
             inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxSize)
         }
-    val decoded = open()?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+    val decoded = open()?.use { decode(it, options) } ?: return null
     return scaleToFit(decoded, maxSize)
 }
 

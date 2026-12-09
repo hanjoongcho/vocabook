@@ -10,6 +10,8 @@
     <string name="action_back">뒤로</string>
     <string name="action_home">홈으로</string>
     <string name="action_more">더 보기</string>
+    <string name="action_apply">적용</string>
+    <string name="action_reset">초기화</string>
     <string name="label_example">예문</string>
     <string name="label_memo">메모</string>
     <!-- 날짜 표시 형식(기기 언어에 맞춰 values-en에서 바꿉니다) -->
@@ -36,6 +38,9 @@
     <string name="profile_photo_choose">사진 선택</string>
     <string name="profile_photo_change">사진 바꾸기</string>
     <string name="profile_photo_remove">사진 삭제</string>
+    <string name="profile_photo_adjust">자르기·위치 조절</string>
+    <string name="profile_crop_title">사진 위치 맞추기</string>
+    <string name="profile_crop_hint">드래그로 위치를 옮기고, 두 손가락으로 확대·축소하세요</string>
     <string name="home_loading">단어장을 불러오는 중…</string>
     <string name="home_summary_title">내 학습 현황</string>
     <string name="home_total_words">전체 단어 %1$d개</string>

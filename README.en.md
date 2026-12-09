@@ -60,7 +60,8 @@ Below is a summary. The full screen-by-screen guide is in the [Study Guide](http
 
 ### Learner profile (photo · name)
 
-- Tap the profile card at the top of the home screen to change the photo and name. **Choose photo** uses the Android photo picker (`PickVisualMedia`), so no storage permission is requested; the chosen photo is copied into the app's internal storage as a JPEG at most 512px on its longest side (deleting the original keeps the profile photo, and changing or removing the photo deletes the previous file).
+- Tap the profile card at the top of the home screen to change the photo and name. **Choose photo** uses the Android photo picker (`PickVisualMedia`), so no storage permission is requested.
+- After you pick a photo, the **Crop & adjust** screen opens. Drag to move it and pinch to zoom (1–4×) until the face sits inside the white circle; only that square area is saved into the app's internal storage as a 512×512 JPEG (the four corners outside the circle are cut by the round avatar). Deleting the original keeps the profile photo, and changing or removing the photo deletes the previous file. Tap **Crop & adjust** again later to reposition it.
 - With a name registered the home card reads `Jiu's wordbook`, and the quiz result (`Jiu, perfect! …`) and flashcard completion (`Jiu, all done!`) screens address you by name. Clearing the name brings back the generic wording.
 - The name and photo live only in `SharedPreferences` (`vocabook_prefs`) and app-internal storage, and are never sent anywhere.
 
@@ -113,8 +114,7 @@ How each number is computed is in [SRS & Stats Rules › Study stats](https://gi
 
 ## Tech stack
 
-An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4), while the learner profile (name and photo) lives in `SharedPreferences` and app-internal storage. The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 19 JUnit and Robolectric classes (144 `@Test` methods).
-An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4). The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 20 JUnit and Robolectric classes (145 `@Test` methods).
+An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4), while the learner profile (name and photo) lives in `SharedPreferences` and app-internal storage. The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 23 JUnit and Robolectric classes (182 `@Test` methods).
 
 The full table, covering dependency versions, the DB schema, tests and CI, is in [Architecture & Database › Tech stack](https://github.com/hanjoongcho/vocabook/wiki/Architecture-and-Database#2-tech-stack).
 

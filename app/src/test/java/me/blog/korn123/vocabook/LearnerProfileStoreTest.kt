@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import me.blog.korn123.vocabook.data.LearnerPhotoFiles
+import me.blog.korn123.vocabook.data.PhotoCropTransform
 import me.blog.korn123.vocabook.data.SharedPreferencesLearnerProfileStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,6 +104,18 @@ class LearnerProfileStoreTest {
     }
 
     @Test
+    fun savePhoto_passesTheCropToThePhotoFiles() {
+        val fileName = "profile-photo-crop"
+        photoFiles.nextPath = "/files/learner_crop.jpg"
+        val crop = PhotoCropTransform(zoom = 2f, offsetX = -1f, offsetY = 0.5f)
+
+        val saved = store(fileName).savePhoto(photoUri(), crop)
+
+        assertNotNull(saved)
+        assertEquals(crop, photoFiles.importedCrops.single())
+    }
+
+    @Test
     fun clearPhoto_removesThePathAndTheFile() {
         val fileName = "profile-photo-clear"
         photoFiles.nextPath = "/files/learner_a.jpg"
@@ -137,11 +150,14 @@ class LearnerProfileStoreTest {
         /** 다음 [import]가 돌려줄 경로입니다. `null`이면 사진을 읽지 못한 것으로 봅니다. */
         var nextPath: String? = null
         val deletedPaths = mutableListOf<String>()
+        val importedCrops = mutableListOf<PhotoCropTransform>()
 
         override fun import(
             uri: Uri,
-            maxSize: Int,
+            crop: PhotoCropTransform,
+            outputSize: Int,
         ): String? {
+            importedCrops += crop
             val path = nextPath ?: return null
             nextPath = null
             return path
