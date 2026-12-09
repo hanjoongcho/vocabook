@@ -2,11 +2,13 @@ package me.blog.korn123.vocabook
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import me.blog.korn123.vocabook.data.FileLearnerPhotoFiles
 import me.blog.korn123.vocabook.data.LearnerPhotoFiles
+import me.blog.korn123.vocabook.data.decodeBounded
 import me.blog.korn123.vocabook.data.sampleSizeFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -17,8 +19,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import kotlin.math.max
 
 /**
@@ -86,6 +90,53 @@ class LearnerPhotoFilesTest {
     @Test
     fun decode_returnsNullWhenTheFileIsGone() {
         assertNull(photoFiles.decode(File(context.cacheDir, "gone.jpg").absolutePath))
+    }
+
+    /**
+     * 실기기의 `BitmapFactory.decodeStream()`은 `inJustDecodeBounds = true`일 때 Bitmap 대신 `null`을 돌려주고
+     * 크기만 채웁니다. 예전 코드는 그 `null`을 "사진을 못 읽었다"로 받아서 사진을 **늘** 읽지 못했습니다.
+     * (Robolectric의 shadow는 여기서 더미 Bitmap을 돌려줘 그 버그를 가렸습니다.)
+     */
+    @Test
+    fun decodeBounded_decodesThePhotoEvenWhenTheBoundsPassReturnsNull() {
+        var boundsPasses = 0
+        var decodePasses = 0
+        val realDeviceLikeDecode: (InputStream, BitmapFactory.Options) -> Bitmap? = { _, options ->
+            if (options.inJustDecodeBounds) {
+                boundsPasses++
+                options.outWidth = 1200
+                options.outHeight = 900
+                null
+            } else {
+                decodePasses++
+                Bitmap.createBitmap(
+                    1200 / options.inSampleSize,
+                    900 / options.inSampleSize,
+                    Bitmap.Config.ARGB_8888,
+                )
+            }
+        }
+
+        val bitmap = decodeBounded({ ByteArrayInputStream(byteArrayOf(1, 2, 3)) }, 512, realDeviceLikeDecode)
+
+        assertNotNull(bitmap)
+        assertEquals(1, boundsPasses)
+        assertEquals(1, decodePasses)
+        assertTrue(
+            "긴 변이 ${LearnerPhotoFiles.MAX_SIZE}px 이하여야 합니다: ${bitmap!!.width}x${bitmap.height}",
+            max(bitmap.width, bitmap.height) <= LearnerPhotoFiles.MAX_SIZE,
+        )
+        // 1200×900은 512px 이하로 줄일 때 sampleSize 2를 먼저 쓰고, 남은 차이만 정확히 줄입니다.
+        assertEquals(512, bitmap.width)
+        assertEquals(384, bitmap.height)
+    }
+
+    @Test
+    fun decodeBounded_returnsNullWhenTheStreamCannotBeOpenedOrHasNoSize() {
+        assertNull(decodeBounded({ null }, 512))
+
+        val noSizeDecode: (InputStream, BitmapFactory.Options) -> Bitmap? = { _, _ -> null }
+        assertNull(decodeBounded({ ByteArrayInputStream(byteArrayOf(9)) }, 512, noSizeDecode))
     }
 
     @Test

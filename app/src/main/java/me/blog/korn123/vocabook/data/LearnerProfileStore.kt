@@ -211,15 +211,33 @@ fun decodeLearnerPhotoPreview(
 internal fun decodeBounded(
     open: () -> InputStream?,
     maxSize: Int,
+): Bitmap? =
+    decodeBounded(open, maxSize) { stream, options ->
+        BitmapFactory.decodeStream(stream, null, options)
+    }
+
+/**
+ * 디코드 함수를 바꿔 끼울 수 있는 형태입니다.
+ *
+ * 크기만 재는 첫 디코드(`inJustDecodeBounds = true`)에서는 `BitmapFactory`가 **실기기에서 늘 `null`을 돌려주고**
+ * [BitmapFactory.Options]의 `outWidth`·`outHeight`만 채우므로, 그 반환값을 성공·실패로 보면 안 됩니다.
+ * 실기기의 그 동작을 흉내 내는 테스트가 이 형태를 씁니다.
+ */
+internal fun decodeBounded(
+    open: () -> InputStream?,
+    maxSize: Int,
+    decode: (InputStream, BitmapFactory.Options) -> Bitmap?,
 ): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    open()?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return null
+    val boundsStream = open() ?: return null
+    // 크기만 재는 디코드는 Bitmap 대신 [bounds]를 채웁니다. 반환값 대신 채워진 크기를 봅니다.
+    boundsStream.use { decode(it, bounds) }
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val options =
         BitmapFactory.Options().apply {
             inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxSize)
         }
-    val decoded = open()?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+    val decoded = open()?.use { decode(it, options) } ?: return null
     return scaleToFit(decoded, maxSize)
 }
 
