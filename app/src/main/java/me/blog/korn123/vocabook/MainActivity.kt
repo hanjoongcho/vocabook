@@ -20,8 +20,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             VocabookTheme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                val learnerPhoto by viewModel.learnerPhoto.collectAsStateWithLifecycle()
                 VocabookApp(
                     state = uiState,
+                    learnerPhoto = learnerPhoto,
                     onGoHome = viewModel::goHome,
                     onGoBack = viewModel::goBack,
                     onOpenDeck = viewModel::openDeck,
@@ -51,6 +53,7 @@ class MainActivity : ComponentActivity() {
                     onAdvanceWrongReview = viewModel::advanceWrongReview,
                     onReleaseWrongAnswer = viewModel::releaseWrongAnswer,
                     onClearWrongAnswers = viewModel::clearWrongAnswers,
+                    onSaveLearnerProfile = viewModel::saveLearnerProfile,
                     onImportCsv = viewModel::importCsv,
                     onBuildCsv = viewModel::buildCsv,
                     onNotifyExported = viewModel::notifyExported,

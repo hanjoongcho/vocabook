@@ -46,6 +46,16 @@ class EnglishResourcesTest {
         assertEquals("Your progress", context.getString(R.string.home_summary_title))
         assertEquals("Last 30 days", context.getString(R.string.stats_range_month))
     }
+
+    @Test
+    fun learnerProfileAndResultScreensUseEnglishPhrasing() {
+        assertEquals("Set up your learner profile", context.getString(R.string.profile_set_up))
+        assertEquals("Jiu's wordbook", context.getString(R.string.profile_greeting, "Jiu"))
+        assertEquals("Jiu, here are your results", context.getString(R.string.quiz_result_title_named, "Jiu"))
+        assertEquals("Jiu, perfect! You knew every word.", context.getString(R.string.quiz_result_perfect_named, "Jiu"))
+        assertEquals("Jiu, all done!", context.getString(R.string.flashcard_result_title_named, "Jiu"))
+        assertEquals("You went through all 12 cards", context.getString(R.string.flashcard_result_body, 12))
+    }
 }
 
 /**
@@ -69,5 +79,14 @@ class KoreanResourcesTest {
             "‘TOEIC’와 안에 있는 단어 3개가 함께 지워집니다. 되돌릴 수 없어요.",
             context.getString(R.string.home_deck_delete_confirm_body, "TOEIC", 3),
         )
+    }
+
+    @Test
+    fun learnerProfileAndResultScreensUseKoreanPhrasing() {
+        assertEquals("학습자 프로필 설정", context.getString(R.string.profile_set_up))
+        assertEquals("지우님의 단어장", context.getString(R.string.profile_greeting, "지우"))
+        assertEquals("지우님, 퀴즈 결과예요", context.getString(R.string.quiz_result_title_named, "지우"))
+        assertEquals("지우님, 플래시카드 완료!", context.getString(R.string.flashcard_result_title_named, "지우"))
+        assertEquals("새로 외운 단어 5개", context.getString(R.string.flashcard_result_memorized, 5))
     }
 }

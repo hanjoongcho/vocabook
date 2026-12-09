@@ -1,15 +1,22 @@
 package me.blog.korn123.vocabook.ui
 
 import android.app.Application
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.blog.korn123.vocabook.VocabookApplication
+import me.blog.korn123.vocabook.data.LearnerProfile
+import me.blog.korn123.vocabook.data.LearnerProfileStore
 import me.blog.korn123.vocabook.data.QuizInputModeStore
 import me.blog.korn123.vocabook.data.StudyStatsRepository
 import me.blog.korn123.vocabook.data.VocabookRepository
@@ -41,14 +48,33 @@ class VocabookViewModel @JvmOverloads constructor(
     private val repository: VocabookRepository = (application as VocabookApplication).vocabookRepository,
     private val quizInputModeStore: QuizInputModeStore = (application as VocabookApplication).quizInputModeStore,
     private val studyStatsRepository: StudyStatsRepository = (application as VocabookApplication).studyStatsRepository,
+    private val learnerProfileStore: LearnerProfileStore = (application as VocabookApplication).learnerProfileStore,
     private val random: Random = Random.Default,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zoneId: ZoneId = ZoneId.systemDefault(),
 ) : AndroidViewModel(application) {
-    private val _uiState = MutableStateFlow(VocabookUiState(quizInputMode = quizInputModeStore.load()))
+    private val _uiState = MutableStateFlow(
+        VocabookUiState(
+            quizInputMode = quizInputModeStore.load(),
+            // 이름은 화면을 그리는 첫 순간부터 있어야 해서 생성 시점에 바로 읽습니다(SharedPreferences 문자열 한 개).
+            learnerName = learnerProfileStore.load().name,
+        ),
+    )
     val uiState: StateFlow<VocabookUiState> = _uiState.asStateFlow()
 
+    private val _learnerPhoto = MutableStateFlow<ImageBitmap?>(null)
+
+    /** 홈·결과 화면의 둥근 아바타에 그릴 학습자 사진입니다. 사진을 등록하지 않았으면 `null`입니다. */
+    val learnerPhoto: StateFlow<ImageBitmap?> = _learnerPhoto.asStateFlow()
+
     init {
+        // 사진은 파일에서 읽어 디코드하므로 화면을 그리지 않고 백그라운드에서 한 번만 읽습니다.
+        viewModelScope.launch {
+            val path = learnerProfileStore.load().photoPath ?: return@launch
+            val photo = withContext(Dispatchers.IO) { learnerProfileStore.loadPhotoBitmap(path) }?.asImageBitmap()
+            _learnerPhoto.value = photo
+        }
+
         viewModelScope.launch {
             combine(
                 repository.observeDecks(),
@@ -165,6 +191,7 @@ class VocabookViewModel @JvmOverloads constructor(
                     is Screen.WrongNotes -> screen.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                     Screen.DailyReview -> Screen.Home
                     Screen.Stats -> Screen.Home
+                    Screen.FlashcardResult -> state.flashcard?.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
                 }
             state.copy(
                 screen = target,
@@ -356,15 +383,18 @@ class VocabookViewModel @JvmOverloads constructor(
                     newlyMemorized = newlyMemorizedCount,
                 )
             }
+            // 끝난 판을 그대로 두고 완료 화면에서 학습자 이름으로 한마디 보여 줍니다.
+            val finished =
+                session.copy(
+                    words = updatedWords,
+                    showBack = false,
+                    newlyMemorizedCount = newlyMemorizedCount,
+                )
             _uiState.update { state ->
                 state.copy(
-                    screen =
-                        when {
-                            session.reviewMode -> Screen.Home
-                            else -> session.deckId?.let { Screen.DeckDetail(it) } ?: Screen.Home
-                        },
-                    flashcard = null,
-                    notice = if (session.reviewMode) Notice.DailyReviewFinished else Notice.FlashcardFinished,
+                    screen = Screen.FlashcardResult,
+                    flashcard = finished,
+                    notice = null,
                 )
             }
         } else {
@@ -624,6 +654,42 @@ class VocabookViewModel @JvmOverloads constructor(
         }
     }
 
+    // --------------------------------------------------------------- 학습자 프로필
+
+    /**
+     * 학습자 프로필(이름·사진)을 저장합니다.
+     *
+     * [pickedPhoto]가 있으면 그 사진을 앱 내부 저장소로 복사해 쓰고, [removePhoto]이면 저장된 사진을 지웁니다.
+     * 이름은 앞뒤 공백을 지워 저장하고, 사진 파일을 읽지 못하면 이름만 저장하고 실패를 알립니다.
+     */
+    fun saveLearnerProfile(
+        name: String,
+        pickedPhoto: Uri?,
+        removePhoto: Boolean,
+    ) {
+        viewModelScope.launch {
+            val saved =
+                withContext(Dispatchers.IO) {
+                    if (removePhoto) {
+                        learnerProfileStore.clearPhoto()
+                    }
+                    val photoSaved = pickedPhoto == null || learnerProfileStore.savePhoto(pickedPhoto) != null
+                    ProfileSaveResult(profile = learnerProfileStore.saveName(name), photoSaved = photoSaved)
+                }
+            val photo =
+                saved.profile.photoPath?.let { path ->
+                    withContext(Dispatchers.IO) { learnerProfileStore.loadPhotoBitmap(path) }
+                }?.asImageBitmap()
+            _learnerPhoto.value = photo
+            _uiState.update {
+                it.copy(
+                    learnerName = saved.profile.name,
+                    notice = if (saved.photoSaved) Notice.ProfileSaved else Notice.ProfilePhotoFailed,
+                )
+            }
+        }
+    }
+
     // --------------------------------------------------------------- CSV 파일
 
     fun importCsv(
@@ -669,6 +735,12 @@ class VocabookViewModel @JvmOverloads constructor(
 /** 지워진 단어장의 상세 화면에 남아 있으면 홈으로 돌려보냅니다. */
 private fun Screen.withoutDeletedDeck(decks: List<DeckSummary>): Screen =
     if (this is Screen.DeckDetail && decks.none { it.deck.id == deckId }) Screen.Home else this
+
+/** 프로필 저장 결과입니다. 사진을 고쳐 넣지 못했는지까지 같이 돌려줍니다. */
+private data class ProfileSaveResult(
+    val profile: LearnerProfile,
+    val photoSaved: Boolean,
+)
 
 /** 단어장·단어·오답·학습 기록을 한 번에 받아 상태를 만드는 데 쓰는 묶음입니다. */
 private data class StudyData(

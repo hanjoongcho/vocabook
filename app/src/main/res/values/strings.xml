@@ -22,6 +22,20 @@
 
     <!-- 홈 -->
     <string name="home_tagline">나만의 영어 단어장</string>
+
+    <!-- 학습자 프로필(사진·이름) -->
+    <string name="profile_set_up">학습자 프로필 설정</string>
+    <string name="profile_set_up_body">사진과 이름을 등록해 보세요</string>
+    <string name="profile_greeting">%1$s님의 단어장</string>
+    <string name="profile_edit_body">탭해서 사진과 이름 바꾸기</string>
+    <string name="profile_photo_description">학습자 프로필 사진</string>
+    <string name="profile_dialog_title">학습자 프로필</string>
+    <string name="profile_dialog_body">이름과 사진은 이 기기에만 저장되고 다른 곳으로 전송되지 않아요.</string>
+    <string name="profile_name_label">이름</string>
+    <string name="profile_name_placeholder">예: 지우</string>
+    <string name="profile_photo_choose">사진 선택</string>
+    <string name="profile_photo_change">사진 바꾸기</string>
+    <string name="profile_photo_remove">사진 삭제</string>
     <string name="home_loading">단어장을 불러오는 중…</string>
     <string name="home_summary_title">내 학습 현황</string>
     <string name="home_total_words">전체 단어 %1$d개</string>
@@ -94,6 +108,15 @@
     <string name="flashcard_memorized">외웠어요</string>
     <string name="flashcard_progress">%1$d / %2$d</string>
 
+    <!-- 플래시카드 완료 화면 -->
+    <string name="flashcard_result_title">플래시카드 완료</string>
+    <string name="flashcard_result_title_named">%1$s님, 플래시카드 완료!</string>
+    <string name="flashcard_result_body">카드 %1$d장을 끝까지 봤어요</string>
+    <string name="flashcard_result_memorized">새로 외운 단어 %1$d개</string>
+    <string name="flashcard_result_praise">오늘도 수고했어요!</string>
+    <string name="flashcard_result_praise_named">%1$s님, 오늘도 수고했어요!</string>
+    <string name="flashcard_result_again">한 번 더 보기</string>
+
     <!-- 퀴즈 -->
     <string name="quiz_title">퀴즈</string>
     <string name="quiz_mode_label">답 입력 방식</string>
@@ -107,11 +130,15 @@
     <string name="quiz_next">다음 문제</string>
     <string name="quiz_see_result">결과 보기</string>
     <string name="quiz_result_title">퀴즈 결과</string>
+    <string name="quiz_result_title_named">%1$s님, 퀴즈 결과예요</string>
     <string name="quiz_result_score">%1$d / %2$d</string>
     <string name="quiz_result_accuracy">정확도 %1$d%%</string>
     <string name="quiz_result_perfect">완벽해요! 모든 단어를 외웠네요.</string>
+    <string name="quiz_result_perfect_named">%1$s님, 완벽해요! 모든 단어를 외웠네요.</string>
     <string name="quiz_result_good">좋아요! 조금만 더 복습해 볼까요?</string>
+    <string name="quiz_result_good_named">%1$s님, 좋아요! 조금만 더 복습해 볼까요?</string>
     <string name="quiz_result_hinted_only">철자는 모두 맞혔어요. 다음엔 힌트 없이 풀어 볼까요?</string>
+    <string name="quiz_result_hinted_only_named">%1$s님, 철자는 모두 맞혔어요. 다음엔 힌트 없이 풀어 볼까요?</string>
     <string name="quiz_result_hint_note">힌트를 쓴 %1$d문제는 점수에 들어가지 않았어요</string>
     <string name="quiz_result_retry_hint">틀린 단어는 플래시카드로 다시 보고, ‘다시 볼래요’로 표시해 두세요.</string>
     <string name="quiz_retry">다시 풀기</string>
@@ -203,9 +230,9 @@
     <string name="notice_duplicate_word">‘%1$s’은(는) 이미 이 단어장에 있어요</string>
     <string name="notice_invalid_word">영단어와 뜻을 모두 입력해 주세요</string>
     <string name="notice_deck_empty">공부할 단어가 없어요. 단어를 먼저 추가해 주세요</string>
-    <string name="notice_flashcard_finished">플래시카드를 끝까지 봤어요</string>
+    <string name="notice_profile_saved">프로필을 저장했어요</string>
+    <string name="notice_profile_photo_failed">사진을 불러오지 못해 이전 사진을 그대로 두었어요</string>
     <string name="notice_wrong_released">오답 노트에서 해제했어요</string>
     <string name="notice_wrong_cleared">오답 노트에서 %1$d개를 비웠어요</string>
-    <string name="notice_daily_review_finished">오늘의 복습을 마쳤어요</string>
     <string name="tts_unavailable">이 기기에서 영어 발음을 재생할 수 없어요</string>
 </resources>
