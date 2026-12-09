@@ -6,7 +6,6 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import me.blog.korn123.vocabook.R
 
 @Database(
     entities = [
@@ -92,50 +91,55 @@ abstract class VocabookDatabase : RoomDatabase() {
             }
 
         /**
-         * 첫 실행 시 바로 써 볼 수 있도록 넣어 두는 샘플 단어입니다.
-         * 앱을 지웠다 다시 설치하지 않는 한 다시 넣지 않습니다.
-         * 단어장 이름은 기기 언어를 따르는 `sample_deck_name` 리소스를 쓰고,
-         * 단어 뜻·메모는 학습 콘텐츠라 한국어 그대로 둡니다.
+         * 새 설치에서 기초 단어장 4권(권당 25단어, 모두 100단어)을 넣는 콜백입니다.
+         * 넣은 뒤 [StarterDeckSeeder.KEY_SEEDED]를 켜 두어, 앱을 열 때마다 다시 확인하지 않습니다.
+         * 이미 DB가 있는 업데이트 설치는 이 콜백이 불리지 않으므로 [StarterDeckSeeder]가 채웁니다.
          */
-        internal val SAMPLE_WORDS: List<SampleWord> =
-            listOf(
-                SampleWord("apple", "사과", "I eat an apple every morning.", "복수형 apples"),
-                SampleWord("book", "책", "This book is really interesting.", "read a book / book a flight"),
-                SampleWord("water", "물", "Please drink more water.", "셀 수 없는 명사(불가산)"),
-                SampleWord("friend", "친구", "My best friend lives next door.", "make friends with ~"),
-                SampleWord("school", "학교", "The school opens at eight.", "go to school (관사 없이)"),
-                SampleWord("happy", "행복한", "She looks happy today.", "happy with / happy to + 동사"),
-                SampleWord("travel", "여행하다", "We want to travel around the world.", "명사로도 쓰임(travel)"),
-                SampleWord("morning", "아침", "I go for a walk every morning.", "in the morning"),
-                SampleWord("music", "음악", "Music helps me relax.", "listen to music"),
-                SampleWord("family", "가족", "My family has dinner together.", "복수 취급하는 경우에 주의"),
-            )
+        internal fun seedCallback(context: Context): Callback = SeedCallback(context.applicationContext)
 
-        /** 첫 실행 시 샘플 단어장을 한 번 넣는 콜백입니다. */
         private class SeedCallback(private val context: Context) : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
-                val now = System.currentTimeMillis()
-                val deckStatement = db.compileStatement("INSERT INTO decks (name, created_at) VALUES (?, ?)")
-                deckStatement.bindString(1, context.getString(R.string.sample_deck_name))
-                deckStatement.bindLong(2, now)
+                insertStarterDecks(db, context)
+                StarterDeckSeeder.preferences(context).edit().putBoolean(StarterDeckSeeder.KEY_SEEDED, true).commit()
+            }
+        }
+
+        /**
+         * 방금 만든 DB에 기초 단어장 4권을 넣습니다.
+         * DB를 만드는 도중(`onCreate`)이라 DAO를 쓸 수 없어 SQL로 직접 넣습니다.
+         */
+        internal fun insertStarterDecks(
+            db: SupportSQLiteDatabase,
+            context: Context,
+        ) {
+            val nameProvider = ResourceStarterDeckNameProvider(context)
+            val base = System.currentTimeMillis()
+            var order = 0L
+            val deckStatement = db.compileStatement("INSERT INTO decks (name, created_at) VALUES (?, ?)")
+            val wordStatement =
+                db.compileStatement(
+                    "INSERT INTO words " +
+                        "(deck_id, term, meaning, example, memo, is_memorized, created_at, updated_at) " +
+                        "VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
+                )
+
+            STARTER_DECKS.forEach { deck ->
+                deckStatement.clearBindings()
+                deckStatement.bindString(1, nameProvider.namesOf(deck).first())
+                deckStatement.bindLong(2, base + order++)
                 val deckId = deckStatement.executeInsert()
 
-                val wordStatement =
-                    db.compileStatement(
-                        "INSERT INTO words " +
-                            "(deck_id, term, meaning, example, memo, is_memorized, created_at, updated_at) " +
-                            "VALUES (?, ?, ?, ?, ?, 0, ?, ?)",
-                    )
-                SAMPLE_WORDS.forEachIndexed { index, word ->
+                deck.words.forEach { word ->
                     wordStatement.clearBindings()
                     wordStatement.bindLong(1, deckId)
                     wordStatement.bindString(2, word.term)
                     wordStatement.bindString(3, word.meaning)
                     wordStatement.bindString(4, word.example)
                     wordStatement.bindString(5, word.memo)
-                    wordStatement.bindLong(6, now + index)
-                    wordStatement.bindLong(7, now + index)
+                    wordStatement.bindLong(6, base + order)
+                    wordStatement.bindLong(7, base + order)
+                    order += 1
                     wordStatement.executeInsert()
                 }
             }
@@ -152,18 +156,10 @@ abstract class VocabookDatabase : RoomDatabase() {
                         VocabookDatabase::class.java,
                         DATABASE_NAME,
                     )
-                    .addCallback(SeedCallback(context.applicationContext))
+                    .addCallback(seedCallback(context.applicationContext))
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }
     }
 }
-
-/** 샘플 단어장에 넣는 단어 한 개입니다. */
-internal data class SampleWord(
-    val term: String,
-    val meaning: String,
-    val example: String,
-    val memo: String,
-)
