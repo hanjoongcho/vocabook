@@ -150,6 +150,9 @@ sealed interface Screen {
 
     /** 학습 통계 대시보드입니다. 홈에서 엽니다. */
     data object Stats : Screen
+
+    /** 플래시카드 한 판을 마친 뒤 보여 주는 완료 화면입니다. 끝난 판은 `uiState.flashcard`에 남아 있습니다. */
+    data object FlashcardResult : Screen
 }
 
 /** 플래시카드 한 판의 진행 상태입니다. */
@@ -317,13 +320,15 @@ sealed interface Notice {
 
     data object DeckIsEmpty : Notice
 
-    data object FlashcardFinished : Notice
+    data class WrongNotesCleared(val count: Int) : Notice
 
     data object WrongAnswerReleased : Notice
 
-    data class WrongNotesCleared(val count: Int) : Notice
+    /** 학습자 프로필(이름·사진)을 저장했습니다. */
+    data object ProfileSaved : Notice
 
-    data object DailyReviewFinished : Notice
+    /** 고른 사진을 읽지 못해 사진은 그대로 두었습니다. */
+    data object ProfilePhotoFailed : Notice
 
     data object DailyReviewEmpty : Notice
 }
@@ -338,6 +343,11 @@ data class VocabookUiState(
     val quizInputMode: QuizInputMode = QuizInputMode.DEFAULT,
     val quiz: QuizState = QuizState.Idle,
     val wrongReview: WrongReviewState = WrongReviewState.Idle,
+    /**
+     * 학습자 프로필 이름입니다. 비어 있으면 아직 등록하지 않은 상태입니다.
+     * 사진은 화면에서 그릴 수 있게 `VocabookViewModel.learnerPhoto`로 따로 넘깁니다.
+     */
+    val learnerName: String = "",
     /** 복습 대기 중인 오답을 누적 횟수가 많은 순서로 정리한 목록입니다. */
     val wrongNotes: List<WrongNote> = emptyList(),
     val notice: Notice? = null,

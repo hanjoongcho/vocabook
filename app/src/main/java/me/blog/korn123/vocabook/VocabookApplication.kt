@@ -8,7 +8,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import me.blog.korn123.vocabook.data.DefaultStudyStatsRepository
 import me.blog.korn123.vocabook.data.DefaultVocabookRepository
+import me.blog.korn123.vocabook.data.LearnerProfileStore
 import me.blog.korn123.vocabook.data.QuizInputModeStore
+import me.blog.korn123.vocabook.data.SharedPreferencesLearnerProfileStore
 import me.blog.korn123.vocabook.data.SharedPreferencesQuizInputModeStore
 import me.blog.korn123.vocabook.data.StudyStatsRepository
 import me.blog.korn123.vocabook.data.VocabookRepository
@@ -37,6 +39,9 @@ class VocabookApplication : Application() {
 
     /** 퀴즈 답 입력 방식(4지선다·스펠링) 선택을 기억하는 저장소입니다. */
     val quizInputModeStore: QuizInputModeStore by lazy { SharedPreferencesQuizInputModeStore(this) }
+
+    /** 학습자 프로필(이름·사진)을 기억하는 저장소입니다. */
+    val learnerProfileStore: LearnerProfileStore by lazy { SharedPreferencesLearnerProfileStore(this) }
 
     override fun onCreate() {
         super.onCreate()

@@ -22,6 +22,20 @@
 
     <!-- Home -->
     <string name="home_tagline">Your own English wordbook</string>
+
+    <!-- Learner profile (photo · name) -->
+    <string name="profile_set_up">Set up your learner profile</string>
+    <string name="profile_set_up_body">Add a photo and a name</string>
+    <string name="profile_greeting">%1$s\'s wordbook</string>
+    <string name="profile_edit_body">Tap to change photo and name</string>
+    <string name="profile_photo_description">Learner profile photo</string>
+    <string name="profile_dialog_title">Learner profile</string>
+    <string name="profile_dialog_body">Your name and photo stay on this device and are never sent anywhere.</string>
+    <string name="profile_name_label">Name</string>
+    <string name="profile_name_placeholder">e.g. Jiu</string>
+    <string name="profile_photo_choose">Choose photo</string>
+    <string name="profile_photo_change">Change photo</string>
+    <string name="profile_photo_remove">Remove photo</string>
     <string name="home_loading">Loading your decks…</string>
     <string name="home_summary_title">Your progress</string>
     <string name="home_total_words">%1$d words in total</string>
@@ -94,6 +108,15 @@
     <string name="flashcard_memorized">Got it</string>
     <string name="flashcard_progress">%1$d / %2$d</string>
 
+    <!-- Flashcard completion -->
+    <string name="flashcard_result_title">Flashcards complete</string>
+    <string name="flashcard_result_title_named">%1$s, all done!</string>
+    <string name="flashcard_result_body">You went through all %1$d cards</string>
+    <string name="flashcard_result_memorized">%1$d words newly learned</string>
+    <string name="flashcard_result_praise">Great work today!</string>
+    <string name="flashcard_result_praise_named">%1$s, great work today!</string>
+    <string name="flashcard_result_again">Go through again</string>
+
     <!-- Quiz -->
     <string name="quiz_title">Quiz</string>
     <string name="quiz_mode_label">Answer type</string>
@@ -107,11 +130,15 @@
     <string name="quiz_next">Next question</string>
     <string name="quiz_see_result">See results</string>
     <string name="quiz_result_title">Quiz results</string>
+    <string name="quiz_result_title_named">%1$s, here are your results</string>
     <string name="quiz_result_score">%1$d / %2$d</string>
     <string name="quiz_result_accuracy">%1$d%% accuracy</string>
     <string name="quiz_result_perfect">Perfect! You knew every word.</string>
+    <string name="quiz_result_perfect_named">%1$s, perfect! You knew every word.</string>
     <string name="quiz_result_good">Nice work! A little more review will help.</string>
+    <string name="quiz_result_good_named">%1$s, nice work! A little more review will help.</string>
     <string name="quiz_result_hinted_only">You spelled them all correctly. Try without hints next time?</string>
+    <string name="quiz_result_hinted_only_named">%1$s, you spelled them all correctly. Try without hints next time?</string>
     <string name="quiz_result_hint_note">%1$d questions answered with a hint didn\'t count toward your score</string>
     <string name="quiz_result_retry_hint">Review the words you missed with flashcards and mark them “Review again”.</string>
     <string name="quiz_retry">Try again</string>
@@ -203,9 +230,9 @@
     <string name="notice_duplicate_word">“%1$s” is already in this deck</string>
     <string name="notice_invalid_word">Enter both the word and its meaning</string>
     <string name="notice_deck_empty">There are no words to study. Add some words first.</string>
-    <string name="notice_flashcard_finished">You\'ve been through every flashcard</string>
+    <string name="notice_profile_saved">Profile saved</string>
+    <string name="notice_profile_photo_failed">Couldn\'t load that photo, so the previous one is still in use</string>
     <string name="notice_wrong_released">Removed from missed words</string>
     <string name="notice_wrong_cleared">Cleared %1$d words from the list</string>
-    <string name="notice_daily_review_finished">You\'ve finished today\'s review</string>
     <string name="tts_unavailable">English pronunciation isn\'t available on this device</string>
 </resources>

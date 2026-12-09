@@ -1,15 +1,19 @@
 package me.blog.korn123.vocabook.ui
 
+import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +53,7 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
@@ -88,11 +93,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -103,11 +112,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.blog.korn123.vocabook.R
+import me.blog.korn123.vocabook.data.decodeLearnerPhotoPreview
 import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.domain.ReviewScheduler
 import me.blog.korn123.vocabook.domain.SpellingRules
@@ -139,6 +150,7 @@ import java.util.Locale
 @Composable
 fun VocabookApp(
     state: VocabookUiState,
+    learnerPhoto: ImageBitmap?,
     onGoHome: () -> Unit,
     onGoBack: () -> Unit,
     onOpenDeck: (Long) -> Unit,
@@ -168,6 +180,7 @@ fun VocabookApp(
     onAdvanceWrongReview: () -> Unit,
     onReleaseWrongAnswer: (Long) -> Unit,
     onClearWrongAnswers: (Long?) -> Unit,
+    onSaveLearnerProfile: (String, Uri?, Boolean) -> Unit,
     onImportCsv: (Long, String) -> Unit,
     onBuildCsv: suspend (Long?) -> String,
     onNotifyExported: () -> Unit,
@@ -205,6 +218,7 @@ fun VocabookApp(
                 Screen.Home ->
                     HomeScreen(
                         state = state,
+                        learnerPhoto = learnerPhoto,
                         onOpenDeck = onOpenDeck,
                         onCreateDeck = onCreateDeck,
                         onRenameDeck = onRenameDeck,
@@ -215,6 +229,7 @@ fun VocabookApp(
                         onQuizInputModeChange = onQuizInputModeChange,
                         onOpenWrongNotes = onOpenWrongNotes,
                         onOpenStats = onOpenStats,
+                        onSaveLearnerProfile = onSaveLearnerProfile,
                     )
 
                 is Screen.DeckDetail -> {
@@ -276,6 +291,8 @@ fun VocabookApp(
                     QuizScreen(
                         state = state,
                         quiz = state.quiz,
+                        learnerName = state.learnerName,
+                        learnerPhoto = learnerPhoto,
                         onBack = onGoBack,
                         onGoHome = onGoHome,
                         onOpenDeck = onOpenDeck,
@@ -286,6 +303,17 @@ fun VocabookApp(
                         onRetry = onRetryQuiz,
                         onStartQuiz = onStartQuiz,
                     )
+
+                Screen.FlashcardResult ->
+                    state.flashcard?.let { session ->
+                        FlashcardResultScreen(
+                            session = session,
+                            learnerName = state.learnerName,
+                            learnerPhoto = learnerPhoto,
+                            onReviewAgain = { onStartFlashcard(session.deckId) },
+                            onGoHome = onGoHome,
+                        )
+                    } ?: MissingDeckScreen(onGoHome = onGoHome)
 
                 is Screen.WrongNotes ->
                     WrongNotesScreen(
@@ -330,10 +358,10 @@ private fun noticeText(notice: Notice): String =
         Notice.Exported -> stringResource(R.string.csv_exported)
         Notice.ExportFailed -> stringResource(R.string.csv_export_failed)
         Notice.DeckIsEmpty -> stringResource(R.string.notice_deck_empty)
-        Notice.FlashcardFinished -> stringResource(R.string.notice_flashcard_finished)
         Notice.WrongAnswerReleased -> stringResource(R.string.notice_wrong_released)
+        Notice.ProfileSaved -> stringResource(R.string.notice_profile_saved)
+        Notice.ProfilePhotoFailed -> stringResource(R.string.notice_profile_photo_failed)
         is Notice.WrongNotesCleared -> stringResource(R.string.notice_wrong_cleared, notice.count)
-        Notice.DailyReviewFinished -> stringResource(R.string.notice_daily_review_finished)
         Notice.DailyReviewEmpty -> stringResource(R.string.review_empty)
     }
 
@@ -405,6 +433,7 @@ private fun MissingDeckScreen(onGoHome: () -> Unit) {
 @Composable
 private fun HomeScreen(
     state: VocabookUiState,
+    learnerPhoto: ImageBitmap?,
     onOpenDeck: (Long) -> Unit,
     onCreateDeck: (String) -> Unit,
     onRenameDeck: (Long, String) -> Unit,
@@ -415,10 +444,12 @@ private fun HomeScreen(
     onQuizInputModeChange: (QuizInputMode) -> Unit,
     onOpenWrongNotes: (Long?) -> Unit,
     onOpenStats: () -> Unit,
+    onSaveLearnerProfile: (String, Uri?, Boolean) -> Unit,
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var renamingDeck by remember { mutableStateOf<DeckSummary?>(null) }
     var deletingDeck by remember { mutableStateOf<DeckSummary?>(null) }
+    var showProfileDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -439,6 +470,14 @@ private fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+
+        item {
+            LearnerProfileCard(
+                name = state.learnerName,
+                photo = learnerPhoto,
+                onClick = { showProfileDialog = true },
+            )
         }
 
         if (state.isLoading) {
@@ -631,6 +670,114 @@ private fun HomeScreen(
             },
             onDismiss = { deletingDeck = null },
         )
+    }
+
+    if (showProfileDialog) {
+        LearnerProfileDialog(
+            initialName = state.learnerName,
+            currentPhoto = learnerPhoto,
+            onSave = { name, pickedPhoto, removePhoto ->
+                onSaveLearnerProfile(name, pickedPhoto, removePhoto)
+                showProfileDialog = false
+            },
+            onDismiss = { showProfileDialog = false },
+        )
+    }
+}
+
+/** 홈 맨 위의 학습자 프로필 카드입니다. 탭하면 사진·이름을 고치는 다이얼로그를 엽니다. */
+@Composable
+private fun LearnerProfileCard(
+    name: String,
+    photo: ImageBitmap?,
+    onClick: () -> Unit,
+) {
+    val isEmpty = name.isBlank()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LearnerAvatar(
+                photo = photo,
+                size = 48.dp,
+                contentDescription = stringResource(R.string.profile_photo_description),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text =
+                        if (isEmpty) {
+                            stringResource(R.string.profile_set_up)
+                        } else {
+                            stringResource(R.string.profile_greeting, name)
+                        },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text =
+                        if (isEmpty) {
+                            stringResource(R.string.profile_set_up_body)
+                        } else {
+                            stringResource(R.string.profile_edit_body)
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.Edit,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+/** 둥근 학습자 아바타입니다. 사진이 없으면 기본 사람 아이콘을 그립니다. */
+@Composable
+private fun LearnerAvatar(
+    photo: ImageBitmap?,
+    size: Dp,
+    contentDescription: String?,
+) {
+    Box(
+        modifier =
+            Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.Person,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(size * 0.55f),
+            )
+        }
     }
 }
 
@@ -1623,6 +1770,112 @@ private fun FlashcardScreen(
     }
 }
 
+/**
+ * 플래시카드 한 판을 마친 뒤의 완료 화면입니다.
+ * 학습자 이름을 등록해 두었으면 이름을 부르며 몇 장을 봤는지 알려 줍니다.
+ */
+@Composable
+private fun FlashcardResultScreen(
+    session: FlashcardSession,
+    learnerName: String,
+    learnerPhoto: ImageBitmap?,
+    onReviewAgain: () -> Unit,
+    onGoHome: () -> Unit,
+) {
+    val name = learnerName.trim()
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (learnerPhoto != null) {
+            LearnerAvatar(photo = learnerPhoto, size = 44.dp, contentDescription = null)
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+        Text(
+            text =
+                if (name.isEmpty()) {
+                    stringResource(R.string.flashcard_result_title)
+                } else {
+                    stringResource(R.string.flashcard_result_title_named, name)
+                },
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Style,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(36.dp),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.flashcard_result_body, session.words.size),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                if (session.newlyMemorizedCount > 0) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.flashcard_result_memorized, session.newlyMemorizedCount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text =
+                        if (name.isEmpty()) {
+                            stringResource(R.string.flashcard_result_praise)
+                        } else {
+                            stringResource(R.string.flashcard_result_praise_named, name)
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        if (!session.reviewMode) {
+            Button(
+                onClick = onReviewAgain,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.flashcard_result_again))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        OutlinedButton(
+            onClick = onGoHome,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) {
+            Text(stringResource(R.string.action_home))
+        }
+    }
+}
+
 @Composable
 private fun FlashcardFront(
     word: Word,
@@ -1715,6 +1968,8 @@ private fun FlashcardBack(word: Word) {
 private fun QuizScreen(
     state: VocabookUiState,
     quiz: QuizState,
+    learnerName: String,
+    learnerPhoto: ImageBitmap?,
     onBack: () -> Unit,
     onGoHome: () -> Unit,
     onOpenDeck: (Long) -> Unit,
@@ -1739,6 +1994,8 @@ private fun QuizScreen(
         is QuizState.Finished ->
             QuizResultScreen(
                 session = quiz.session,
+                learnerName = learnerName,
+                learnerPhoto = learnerPhoto,
                 onRetry = onRetry,
                 onGoHome = onGoHome,
             )
@@ -2097,9 +2354,12 @@ private fun QuizFeedback(
 @Composable
 private fun QuizResultScreen(
     session: QuizSession,
+    learnerName: String,
+    learnerPhoto: ImageBitmap?,
     onRetry: () -> Unit,
     onGoHome: () -> Unit,
 ) {
+    val name = learnerName.trim()
     Column(
         modifier =
             Modifier
@@ -2108,10 +2368,20 @@ private fun QuizResultScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        if (learnerPhoto != null) {
+            LearnerAvatar(photo = learnerPhoto, size = 44.dp, contentDescription = null)
+            Spacer(modifier = Modifier.height(10.dp))
+        }
         Text(
-            text = stringResource(R.string.quiz_result_title),
+            text =
+                if (name.isEmpty()) {
+                    stringResource(R.string.quiz_result_title)
+                } else {
+                    stringResource(R.string.quiz_result_title_named, name)
+                },
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(20.dp))
         Card(
@@ -2140,13 +2410,17 @@ private fun QuizResultScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text =
-                        stringResource(
-                            when {
-                                session.correctCount == session.total -> R.string.quiz_result_perfect
-                                session.correctCount + session.hintedCount == session.total -> R.string.quiz_result_hinted_only
-                                else -> R.string.quiz_result_good
-                            },
-                        ),
+                        when {
+                            session.correctCount == session.total && name.isNotEmpty() ->
+                                stringResource(R.string.quiz_result_perfect_named, name)
+                            session.correctCount == session.total -> stringResource(R.string.quiz_result_perfect)
+                            session.correctCount + session.hintedCount == session.total && name.isNotEmpty() ->
+                                stringResource(R.string.quiz_result_hinted_only_named, name)
+                            session.correctCount + session.hintedCount == session.total ->
+                                stringResource(R.string.quiz_result_hinted_only)
+                            name.isNotEmpty() -> stringResource(R.string.quiz_result_good_named, name)
+                            else -> stringResource(R.string.quiz_result_good)
+                        },
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -3083,6 +3357,131 @@ private fun TextInputDialog(
                 enabled = value.isNotBlank(),
             ) {
                 Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+/** 다이얼로그 미리보기 사진의 긴 변 길이(px)입니다. 아바타(80dp)보다 조금 크게 잡습니다. */
+private const val PREVIEW_MAX_SIZE = 256
+
+/**
+ * 학습자 프로필(사진·이름)을 고치는 다이얼로그입니다.
+ * 사진을 고르면 바로 둥근 미리보기로 보여 주고, 저장을 눌러야 실제로 저장됩니다.
+ */
+@Composable
+private fun LearnerProfileDialog(
+    initialName: String,
+    currentPhoto: ImageBitmap?,
+    onSave: (String, Uri?, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(initialName) }
+    var pickedPhoto by remember { mutableStateOf<Uri?>(null) }
+    var photoRemoved by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<ImageBitmap?>(null) }
+
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                pickedPhoto = uri
+                photoRemoved = false
+            }
+        }
+
+    LaunchedEffect(pickedPhoto) {
+        // 고른 사진은 사진 권한 없이 읽는 SAF Uri라 여기서 바로 줄여 읽습니다.
+        preview =
+            pickedPhoto?.let { uri ->
+                withContext(Dispatchers.IO) { decodeLearnerPhotoPreview(context, uri, PREVIEW_MAX_SIZE) }?.asImageBitmap()
+            }
+    }
+
+    val shownPhoto =
+        when {
+            pickedPhoto != null -> preview
+            photoRemoved -> null
+            else -> currentPhoto
+        }
+    val canRemovePhoto =
+        when {
+            pickedPhoto != null -> true
+            photoRemoved -> false
+            else -> currentPhoto != null
+        }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LearnerAvatar(
+                    photo = shownPhoto,
+                    size = 80.dp,
+                    contentDescription = stringResource(R.string.profile_photo_description),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            picker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text =
+                                stringResource(
+                                    if (shownPhoto == null) R.string.profile_photo_choose else R.string.profile_photo_change,
+                                ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (canRemovePhoto) {
+                        TextButton(
+                            onClick = {
+                                pickedPhoto = null
+                                photoRemoved = true
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(R.string.profile_photo_remove),
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.profile_name_label)) },
+                    placeholder = { Text(stringResource(R.string.profile_name_placeholder)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.profile_dialog_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name, pickedPhoto, photoRemoved) }) {
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
