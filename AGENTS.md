@@ -33,7 +33,7 @@
 | 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` · `study_logs` (버전 4), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
 | 다국어 | 한국어 `values/`(기본) · 영어 `values-en/` 1:1, 앱별 언어(Android 13+) `res/xml/locales_config.xml`(`ko`·`en`) + 매니페스트 `android:localeConfig` | `app/src/main/res/values*/strings.xml`, `app/src/main/AndroidManifest.xml` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 128개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 145개, 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -78,7 +78,9 @@ app/src/main/java/me/blog/korn123/vocabook/
 │       ├── WordDao.kt         # 단어 CRUD·암기 상태·Flow 관찰
 │       ├── WrongAnswerDao.kt  # 오답 기록 조회·누적·해제
 │       ├── StudyLogDao.kt     # 학습 기록 조회·날짜별 누적(upsert)
-│       └── VocabookDatabase.kt# @Database v4, MIGRATION_1_2·2_3·3_4, 첫 실행 샘플 단어장 시드
+│       ├── VocabookDatabase.kt# @Database v4, MIGRATION_1_2·2_3·3_4, 새 설치에 기초 단어장 4권 시드
+│       ├── StarterDeckContent.kt # 기초 단어장 4권 × 25단어 = 100단어 콘텐츠(STARTER_DECKS)
+│       └── StarterDeckSeeder.kt  # 업데이트 설치에서 빠진 기초 단어장 채우기(1회 확인)
 └── ui/
     ├── VocabookApp.kt         # 홈·단어장 상세·플래시카드·퀴즈·오답 노트·오늘의 복습·학습 통계 화면과 다이얼로그
     ├── VocabookViewModel.kt   # 화면 상태(StateFlow)와 사용자 동작
@@ -137,7 +139,9 @@ app/src/main/res/
 - 인덱스: `index_words_deck_id`, `index_words_deck_id_term`(UNIQUE) — 같은 단어장 안에서 같은 철자의 단어는 한 번만 저장합니다.
 - 복습 일정은 `WordDao.getDue(dueBefore)`가 `next_review_at <= 오늘 자정`으로 걸러 냅니다. 오늘의 복습 플래시카드는 이 쿼리 결과(예정 시각이 이른 순서)를 씁니다.
 - 단어 내용을 수정해도 복습 일정(`next_review_at` 등)은 그대로 둡니다. 일정은 플래시카드·퀴즈 평가에서만 바뀝니다.
-- 처음 실행할 때 `SeedCallback`이 `기초 필수 영단어` 단어장과 샘플 10개를 넣습니다. 앱을 지웠다 다시 설치하지 않는 한 다시 넣지 않습니다.
+- 새 설치에서는 DB를 만드는 `SeedCallback.onCreate`가 초등 저학년 기초 단어장 4권(권당 25단어, 모두 100단어)을 넣고 SharedPreferences `vocabook_prefs`의 `starter_decks_100_seeded`를 켭니다.
+- 이미 DB가 있는 업데이트 설치에서는 `onCreate`가 불리지 않으므로 `VocabookApplication.onCreate`가 `Dispatchers.IO`에서 `StarterDeckSeeder.seedIfNeeded()`를 부릅니다. 이 함수는 위 깃발이 꺼져 있을 때만 단어장 이름(`values`·`values-en` 양쪽 이름)으로 이미 있는지 확인해 빠진 권만 넣습니다. 그래서 사용자가 기초 단어장을 지우거나 이름을 바꿔도 앱을 열 때마다 되살아나지 않습니다.
+- 단어장 이름은 `values/strings.xml`·`values-en/strings.xml`의 `starter_deck_*` 리소스이고, 단어 뜻(한국어)·예문(영어)·메모는 학습 콘텐츠라 두 언어가 같습니다. 콘텐츠는 `StarterDeckContent.kt`의 `STARTER_DECKS` 하나에만 두고 100개 철자는 모두 다릅니다(`StarterDeckContentTest`).
 - 스키마를 바꾸면 버전을 올리고 `MIGRATION_n_n+1`을 추가한 뒤 `app/schemas`에 새 JSON을 함께 커밋합니다.
 
 ### `wrong_answers` (버전 2에서 추가)
@@ -196,7 +200,8 @@ app/src/main/res/
 ```
 
 - Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`, `StudyLogMigrationTest`).
-- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 128개입니다.
+- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소·기초 단어장 시드)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 145개입니다.
+- 기초 단어장 시드는 `StarterDeckContentTest`(콘텐츠 규칙)·`StarterDeckSeedTest`(빈 DB·빠진 권·깃발·중단 후 재시도)·`StarterDeckSeedCallbackTest`(새 설치 `onCreate`)가 확인합니다. `VocabookApplication.onCreate`가 시드를 부르므로 이 테스트들은 `@Config(application = Application::class)`로 앱 콜백을 끄고 직접 시드합니다.
 - 학습 통계 규칙은 순수 JVM 테스트(`StudyStatsTest`)로 날짜 경계·빈 날 0 채우기·streak·정답률·빈 데이터를 고정하고, 저장 경로는 `StudyLogRoomTest`가 실제 SQLite에서 날짜별 누적을 확인합니다.
 - 복습 주기 규칙은 순수 JVM 테스트(`ReviewSchedulerTest`)로 간격·숙련도·`Asia/Seoul` 날짜 경계·오늘 복습 대상 필터링을 고정하고, 저장소 경로는 `ReviewRoomTest`가 실제 SQLite에서 확인합니다.
 - 문자열 리소스는 `StringsResourceParityTest`가 `values/strings.xml`과 `values-en/strings.xml`의 키 집합·포맷 인자 일치, 빈 값·영어 문구 속 한글, `locales_config.xml`·매니페스트 연결을 소스 XML에서 검사합니다.
@@ -264,5 +269,5 @@ app/src/main/res/
 - 앱은 로케일을 강제하지 않습니다. `res/xml/locales_config.xml`의 `ko`·`en`과 매니페스트 `android:localeConfig`로 Android 13+ 앱별 언어 설정만 지원하고, 그 밖의 기기 언어는 기본값(한국어)으로 보입니다.
 - 날짜·요일은 화면 로캘을 따릅니다. 오답 날짜는 `date_pattern` 리소스(한국어 `yyyy.MM.dd`, 영어 `MMM d, yyyy`)로, 통계 요일 머리글은 `DateTimeFormatter.ofPattern("E", 로캘)`로 만듭니다. `Locale.KOREAN` 같은 고정 로캘을 코드에 다시 넣지 마세요.
 - `ScreenHeader` 제목, 홈 학습 카드, 단어장 상세 액션 버튼(플래시카드·퀴즈·CSV), 플래시카드 평가 버튼, 통계 칩처럼 두 칸으로 나뉜 UI는 영어 문구가 길어질 수 있으므로 `maxLines`·`overflow = TextOverflow.Ellipsis`·`weight`·`contentPadding`을 함께 확인합니다.
-- 처음 실행 때 넣는 샘플 단어장 이름은 `sample_deck_name` 리소스를 기기 언어에 맞춰 쓰지만, 샘플 단어 10개의 뜻·메모는 학습 콘텐츠이므로 한국어 그대로 둡니다(영어 로케일용 샘플 정의는 별도 이슈 제안 대상).
+- 처음 실행 때 넣는 기초 단어장 4권의 이름은 `starter_deck_animals_nature`·`starter_deck_school_family`·`starter_deck_food_home`·`starter_deck_actions_colors_feelings` 리소스를 기기 언어에 맞춰 쓰고, 단어 뜻(한국어)·예문(영어)·메모는 학습 콘텐츠이므로 두 언어가 같습니다.
 - TTS 발음은 학습 대상이 영어이므로 UI 언어와 무관하게 `Locale.US`를 씁니다.

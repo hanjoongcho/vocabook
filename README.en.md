@@ -54,7 +54,7 @@ Below is a summary. The full screen-by-screen guide is in the [Study Guide](http
 
 ### Decks and words
 
-- Create several decks, rename them, or delete them (deleting asks for confirmation and takes the words with it). On first launch a sample deck with **10 essential English words** is seeded.
+- Create several decks, rename them, or delete them (deleting asks for confirmation and takes the words with it). On first launch **100 elementary starter words** are seeded as four themed decks (**Animals & Nature**, **School & Family**, **Food & Home**, **Actions, Colors & Feelings**, 25 words each). Updating an existing install fills in only the starter decks it is missing, once.
 - Add, edit, and delete words with a term, meaning, example, and memo, and switch each word between `Memorized` and `Needs review`. Term and meaning are required; example and memo are optional.
 - A word with the same spelling cannot be stored twice in the same deck. The home screen shows each deck's word count, memorized count, and progress.
 
@@ -106,7 +106,7 @@ How each number is computed is in [SRS & Stats Rules › Study stats](https://gi
 
 ## Tech stack
 
-An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4). The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 16 JUnit and Robolectric classes (128 `@Test` methods).
+An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4). The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 20 JUnit and Robolectric classes (145 `@Test` methods).
 
 The full table, covering dependency versions, the DB schema, tests and CI, is in [Architecture & Database › Tech stack](https://github.com/hanjoongcho/vocabook/wiki/Architecture-and-Database#2-tech-stack).
 
