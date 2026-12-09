@@ -2,6 +2,7 @@ package me.blog.korn123.vocabook.ui
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
@@ -42,6 +43,9 @@ import me.blog.korn123.vocabook.model.WrongNote
 import me.blog.korn123.vocabook.model.WrongReviewState
 import java.time.ZoneId
 import kotlin.random.Random
+
+/** 학습자 프로필 저장 흐름을 Logcat에서 한 태그로 모아 보기 위한 태그입니다. */
+private const val TAG = "VocabookProfile"
 
 class VocabookViewModel @JvmOverloads constructor(
     application: Application,
@@ -667,6 +671,7 @@ class VocabookViewModel @JvmOverloads constructor(
         pickedPhoto: Uri?,
         removePhoto: Boolean,
     ) {
+        Log.d(TAG, "saveLearnerProfile: nameLen=${name.length}, pickedPhoto=$pickedPhoto, removePhoto=$removePhoto")
         viewModelScope.launch {
             val saved =
                 withContext(Dispatchers.IO) {
@@ -676,11 +681,20 @@ class VocabookViewModel @JvmOverloads constructor(
                     val photoSaved = pickedPhoto == null || learnerProfileStore.savePhoto(pickedPhoto) != null
                     ProfileSaveResult(profile = learnerProfileStore.saveName(name), photoSaved = photoSaved)
                 }
-            val photo =
+            val bitmap =
                 saved.profile.photoPath?.let { path ->
                     withContext(Dispatchers.IO) { learnerProfileStore.loadPhotoBitmap(path) }
-                }?.asImageBitmap()
-            _learnerPhoto.value = photo
+                }
+            Log.d(
+                TAG,
+                "saveLearnerProfile: 저장 결과 photoSaved=${saved.photoSaved}, " +
+                    "photoPath=${saved.profile.photoPath}, loadedBitmap=${bitmap != null}, " +
+                    "nameLen=${saved.profile.name.length}",
+            )
+            if (!saved.photoSaved) {
+                Log.w(TAG, "saveLearnerProfile: 사진을 저장하지 못했습니다 pickedPhoto=$pickedPhoto")
+            }
+            _learnerPhoto.value = bitmap?.asImageBitmap()
             _uiState.update {
                 it.copy(
                     learnerName = saved.profile.name,

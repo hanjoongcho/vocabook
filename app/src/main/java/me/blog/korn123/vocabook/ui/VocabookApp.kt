@@ -2,6 +2,7 @@ package me.blog.korn123.vocabook.ui
 
 import android.net.Uri
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -3387,6 +3388,7 @@ private fun LearnerProfileDialog(
 
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            Log.d("VocabookProfile", "picker: 갤러리 선택 결과 uri=$uri")
             if (uri != null) {
                 pickedPhoto = uri
                 photoRemoved = false

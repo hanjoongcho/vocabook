@@ -6,11 +6,15 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/** 학습자 프로필 사진의 고르기·미리보기·저장·읽기 단계를 Logcat에서 한 태그로 모아 보기 위한 태그입니다. */
+private const val TAG = "VocabookProfile"
 
 /**
  * 학습자 프로필(이름·사진)입니다. 혼자 쓰는 단어장이라 프로필은 하나만 둡니다.
@@ -152,17 +156,33 @@ class FileLearnerPhotoFiles(
     override fun import(
         uri: Uri,
         maxSize: Int,
-    ): String? =
-        runCatching {
-            val bitmap = decodeBounded({ context.contentResolver.openInputStream(uri) }, maxSize) ?: return null
-            val rotated = rotateBitmap(bitmap, readRotationDegrees(uri))
-            directory.mkdirs()
-            val file = File.createTempFile(FILE_PREFIX, FILE_SUFFIX, directory)
-            FileOutputStream(file).use { output ->
-                rotated.compress(Bitmap.CompressFormat.JPEG, jpegQuality, output)
-            }
-            file.absolutePath
-        }.getOrNull()
+    ): String? {
+        Log.d(TAG, "import: 사진 저장 시작 uri=$uri, maxSize=$maxSize")
+        val saved =
+            runCatching {
+                val bitmap = decodeBounded({ context.contentResolver.openInputStream(uri) }, maxSize)
+                if (bitmap == null) {
+                    Log.w(TAG, "import: 사진을 디코드하지 못했습니다 uri=$uri")
+                    null
+                } else {
+                    val rotated = rotateBitmap(bitmap, readRotationDegrees(uri))
+                    directory.mkdirs()
+                    val file = File.createTempFile(FILE_PREFIX, FILE_SUFFIX, directory)
+                    FileOutputStream(file).use { output ->
+                        rotated.compress(Bitmap.CompressFormat.JPEG, jpegQuality, output)
+                    }
+                    file
+                }
+            }.onFailure { error ->
+                Log.e(TAG, "import: 사진 저장 실패 uri=$uri", error)
+            }.getOrNull()
+        if (saved == null) {
+            Log.w(TAG, "import: 저장된 파일이 없습니다 uri=$uri")
+            return null
+        }
+        Log.d(TAG, "import: 저장 완료 path=${saved.absolutePath}, size=${saved.length()}")
+        return saved.absolutePath
+    }
 
     override fun delete(path: String?) {
         if (path == null) return
@@ -172,7 +192,20 @@ class FileLearnerPhotoFiles(
     override fun decode(
         path: String,
         maxSize: Int,
-    ): Bitmap? = runCatching { decodeBounded({ File(path).inputStream() }, maxSize) }.getOrNull()
+    ): Bitmap? {
+        Log.d(TAG, "decode: 파일 읽기 시작 path=$path, maxSize=$maxSize")
+        val bitmap =
+            runCatching { decodeBounded({ File(path).inputStream() }, maxSize) }
+                .onFailure { error ->
+                    Log.e(TAG, "decode: 파일 디코드 실패 path=$path", error)
+                }.getOrNull()
+        if (bitmap == null) {
+            Log.w(TAG, "decode: 비트맵 없음 path=$path, 파일 있음=${File(path).exists()}")
+        } else {
+            Log.d(TAG, "decode: 완료 bitmap=${bitmap.width}x${bitmap.height}, path=$path")
+        }
+        return bitmap
+    }
 
     /** 고른 사진의 EXIF 회전 값을 읽습니다. 읽지 못하면 0도입니다. */
     private fun readRotationDegrees(uri: Uri): Int =
@@ -196,13 +229,25 @@ fun decodeLearnerPhotoPreview(
     context: Context,
     uri: Uri,
     maxSize: Int = LearnerPhotoFiles.MAX_SIZE,
-): Bitmap? =
-    runCatching {
-        val resolver = context.applicationContext.contentResolver
-        val bitmap = decodeBounded({ resolver.openInputStream(uri) }, maxSize) ?: return null
-        val degrees = resolver.openInputStream(uri)?.use { readRotationDegrees(it) } ?: 0
-        rotateBitmap(bitmap, degrees)
-    }.getOrNull()
+): Bitmap? {
+    Log.d(TAG, "preview: 미리보기 디코드 시작 uri=$uri, maxSize=$maxSize")
+    val result =
+        runCatching {
+            val resolver = context.applicationContext.contentResolver
+            val bitmap = decodeBounded({ resolver.openInputStream(uri) }, maxSize)
+            if (bitmap == null) {
+                Log.w(TAG, "preview: 디코드된 비트맵이 없습니다 uri=$uri")
+                return@runCatching null
+            }
+            val degrees = resolver.openInputStream(uri)?.use { readRotationDegrees(it) } ?: 0
+            Log.d(TAG, "preview: EXIF 회전=${degrees}도, 디코드 크기=${bitmap.width}x${bitmap.height}, uri=$uri")
+            rotateBitmap(bitmap, degrees)
+        }.onFailure { error ->
+            Log.e(TAG, "preview: 미리보기 디코드 실패 uri=$uri", error)
+        }.getOrNull()
+    Log.d(TAG, "preview: 결과 bitmap=${result?.width}x${result?.height}, uri=$uri")
+    return result
+}
 
 /**
  * 스트림을 [maxSize]px 이하로 디코드합니다. 먼저 크기만 읽어 `inSampleSize`로 줄인 뒤
@@ -229,16 +274,43 @@ internal fun decodeBounded(
     decode: (InputStream, BitmapFactory.Options) -> Bitmap?,
 ): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    val boundsStream = open() ?: return null
+    val boundsStream = open()
+    if (boundsStream == null) {
+        Log.w(TAG, "decodeBounded: 크기를 읽을 스트림을 열지 못했습니다 maxSize=$maxSize")
+        return null
+    }
     // 크기만 재는 디코드는 Bitmap 대신 [bounds]를 채웁니다. 반환값 대신 채워진 크기를 봅니다.
     boundsStream.use { decode(it, bounds) }
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+        Log.w(TAG, "decodeBounded: 사진 크기가 없습니다 bounds=${bounds.outWidth}x${bounds.outHeight}")
+        return null
+    }
     val options =
         BitmapFactory.Options().apply {
             inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxSize)
         }
-    val decoded = open()?.use { decode(it, options) } ?: return null
-    return scaleToFit(decoded, maxSize)
+    Log.d(
+        TAG,
+        "decodeBounded: bounds=${bounds.outWidth}x${bounds.outHeight}, " +
+            "inSampleSize=${options.inSampleSize}, maxSize=$maxSize",
+    )
+    val decodeStream = open()
+    if (decodeStream == null) {
+        Log.w(TAG, "decodeBounded: 디코드용 스트림을 다시 열지 못했습니다 bounds=${bounds.outWidth}x${bounds.outHeight}")
+        return null
+    }
+    val decoded = decodeStream.use { decode(it, options) }
+    if (decoded == null) {
+        Log.w(
+            TAG,
+            "decodeBounded: 디코드 결과가 null입니다 bounds=${bounds.outWidth}x${bounds.outHeight}, " +
+                "inSampleSize=${options.inSampleSize}",
+        )
+        return null
+    }
+    val scaled = scaleToFit(decoded, maxSize)
+    Log.d(TAG, "decodeBounded: 완료 디코드=${decoded.width}x${decoded.height}, 반환=${scaled.width}x${scaled.height}")
+    return scaled
 }
 
 /** 긴 변이 [maxSize]의 두 배보다 크지 않을 때까지 2의 거듭제곱으로 줄입니다. */
