@@ -14,8 +14,11 @@
     <string name="label_memo">Memo</string>
     <!-- Date format shown in the wrong answer notes -->
     <string name="date_pattern">MMM d, yyyy</string>
-    <!-- Name of the sample deck created on first launch -->
-    <string name="sample_deck_name">Essential starter words</string>
+    <!-- Names of the four starter decks seeded on first launch (25 words each) -->
+    <string name="starter_deck_animals_nature">Animals &amp; Nature</string>
+    <string name="starter_deck_school_family">School &amp; Family</string>
+    <string name="starter_deck_food_home">Food &amp; Home</string>
+    <string name="starter_deck_actions_colors_feelings">Actions, Colors &amp; Feelings</string>
 
     <!-- Home -->
     <string name="home_tagline">Your own English wordbook</string>
