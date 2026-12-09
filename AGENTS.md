@@ -69,6 +69,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 │   ├── VocabookRepository.kt  # 인터페이스 + DefaultVocabookRepository + Entity↔Model 매퍼
 │   ├── StudyStatsRepository.kt # 일별 학습 기록 관찰·판 단위 누적 저장
 │   ├── QuizInputModeStore.kt  # 퀴즈 입력 방식 선택을 SharedPreferences에 저장·복원
+│   ├── LearnerProfileStore.kt # 학습자 프로필(이름·사진) — SharedPreferences `vocabook_prefs` + `filesDir/vocabook_profile/` 사진 복사·삭제·디코드
 │   └── local/
 │       ├── DeckEntity.kt      # decks 테이블
 │       ├── WordEntity.kt      # words 테이블
@@ -200,6 +201,7 @@ app/src/main/res/
 ```
 
 - Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`, `StudyLogMigrationTest`).
+- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 144개입니다.
 - 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소·기초 단어장 시드)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 145개입니다.
 - 기초 단어장 시드는 `StarterDeckContentTest`(콘텐츠 규칙)·`StarterDeckSeedTest`(빈 DB·빠진 권·깃발·중단 후 재시도)·`StarterDeckSeedCallbackTest`(새 설치 `onCreate`)가 확인합니다. `VocabookApplication.onCreate`가 시드를 부르므로 이 테스트들은 `@Config(application = Application::class)`로 앱 콜백을 끄고 직접 시드합니다.
 - 학습 통계 규칙은 순수 JVM 테스트(`StudyStatsTest`)로 날짜 경계·빈 날 0 채우기·streak·정답률·빈 데이터를 고정하고, 저장 경로는 `StudyLogRoomTest`가 실제 SQLite에서 날짜별 누적을 확인합니다.
@@ -207,6 +209,7 @@ app/src/main/res/
 - 문자열 리소스는 `StringsResourceParityTest`가 `values/strings.xml`과 `values-en/strings.xml`의 키 집합·포맷 인자 일치, 빈 값·영어 문구 속 한글, `locales_config.xml`·매니페스트 연결을 소스 XML에서 검사합니다.
 - `EnglishResourcesTest`(`qualifiers = "en"`)·`KoreanResourcesTest`(`qualifiers = "ko"`)는 Robolectric으로 실제 리소스 해석을 확인합니다. 이를 위해 `app/build.gradle.kts`의 `testOptions.unitTests.isIncludeAndroidResources = true`가 켜져 있으니 끄지 마세요.
 - 퀴즈 입력 방식 저장은 SharedPreferences를 쓰므로 `QuizInputModeStoreTest`가 Robolectric으로 실제 저장·복원(deprecated 값 fallback 포함)을 확인합니다. 스펠링 규칙·힌트·예문 가리기는 순수 JVM 테스트(`SpellingRulesTest`)로 검증합니다.
+- 학습자 프로필은 `LearnerProfileStoreTest`가 가짜 사진 저장소(`LearnerPhotoFiles`)로 이름 저장·사진 교체·삭제 순서를, `LearnerPhotoFilesTest`가 실제 파일로 512px 축소·고유 파일명·삭제를 확인합니다.
 
 ---
 
@@ -271,3 +274,14 @@ app/src/main/res/
 - `ScreenHeader` 제목, 홈 학습 카드, 단어장 상세 액션 버튼(플래시카드·퀴즈·CSV), 플래시카드 평가 버튼, 통계 칩처럼 두 칸으로 나뉜 UI는 영어 문구가 길어질 수 있으므로 `maxLines`·`overflow = TextOverflow.Ellipsis`·`weight`·`contentPadding`을 함께 확인합니다.
 - 처음 실행 때 넣는 기초 단어장 4권의 이름은 `starter_deck_animals_nature`·`starter_deck_school_family`·`starter_deck_food_home`·`starter_deck_actions_colors_feelings` 리소스를 기기 언어에 맞춰 쓰고, 단어 뜻(한국어)·예문(영어)·메모는 학습 콘텐츠이므로 두 언어가 같습니다.
 - TTS 발음은 학습 대상이 영어이므로 UI 언어와 무관하게 `Locale.US`를 씁니다.
+
+---
+
+## 12. 학습자 프로필 (사진 · 이름)
+
+- 혼자 쓰는 단어장이라 프로필은 하나입니다. 이름과 사진 경로는 `data/LearnerProfileStore.kt`의 `SharedPreferencesLearnerProfileStore`가 `SharedPreferences`(`vocabook_prefs`, 키 `learner_name`·`learner_photo_path`)에 저장하고, 사진 파일은 `filesDir/vocabook_profile/`에 둡니다.
+- 사진은 저장소 권한 없이 안드로이드 사진 선택기(`ActivityResultContracts.PickVisualMedia`)로 고르고, 고른 Uri는 `FileLearnerPhotoFiles.import()`가 긴 변 512px 이하 JPEG로 복사합니다(EXIF 회전은 픽셀에 반영). 저장할 때마다 `File.createTempFile()`로 새 이름을 쓰므로 같은 경로의 이전 이미지가 다시 그려지는 캐시 문제가 없고, 사진을 바꾸거나 `clearPhoto()`하면 이전 파일을 지웁니다.
+- 화면은 `VocabookUiState.learnerName`(문자열)과 `VocabookViewModel.learnerPhoto`(`ImageBitmap?`)를 씁니다. `model/`은 androidx를 모르므로 Bitmap은 ui 계층(ViewModel)에만 두고, `VocabookApp`·`MainActivity`가 `ImageBitmap`을 받아 그립니다. 사진 디코드는 IO 디스패처에서 한 번만 하고, 다이얼로그 미리보기는 `decodeLearnerPhotoPreview()`로 고른 Uri를 바로 줄여 읽습니다.
+- 이름이 비어 있으면 홈 카드가 `학습자 프로필 설정`, 설정돼 있으면 `○○님의 단어장`(`profile_greeting`)입니다. 이름은 퀴즈 결과(`quiz_result_title_named`·`quiz_result_perfect_named` 등)와 플래시카드 완료 화면(`flashcard_result_title_named`·`flashcard_result_praise_named`)에서만 불리며, 빈 이름이면 기존 일반 문구를 그대로 씁니다.
+- 플래시카드는 마지막 카드를 넘기면 `Screen.FlashcardResult`(완료 화면)로 바뀌고, 끝난 판은 `uiState.flashcard`에 그대로 남겨 본 카드 수·새로 외운 수를 보여 줍니다. 뒤로 가기는 `goBack()`이 그 판의 단어장 상세(없으면 홈)로 돌려보냅니다.
+- 프로필 저장은 `VocabookViewModel.saveLearnerProfile(name, pickedPhoto, removePhoto)` 하나로 처리합니다(사진 읽기 실패 시 이름만 저장하고 `Notice.ProfilePhotoFailed`).

@@ -6,7 +6,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/hanjoongcho/vocabook/wiki/Home-en)
 
-An English wordbook I build for myself. Type words in by hand or import them in bulk from a CSV file, group them into decks, flip through them as flashcards with pronunciation, and check how well you know them with a multiple-choice or spelling quiz. Words you miss collect in **Missed words** for a focused review, a **spaced repetition (SRS)** schedule decides when each word comes back and shows it in **Today's review**, and the **study stats dashboard** shows your last 7 or 30 days of study, accuracy, and streak. The interface comes in **Korean and English** and follows your device language. There is no server, no account, and no network: every word stays on your device.
+An English wordbook I build for myself. Type words in by hand or import them in bulk from a CSV file, group them into decks, flip through them as flashcards with pronunciation, and check how well you know them with a multiple-choice or spelling quiz. Words you miss collect in **Missed words** for a focused review, a **spaced repetition (SRS)** schedule decides when each word comes back and shows it in **Today's review**, and the **study stats dashboard** shows your last 7 or 30 days of study, accuracy, and streak. Register a **learner photo and name** at the top of the home screen and the home card, quiz results, and flashcard completion screens greet you by name. The interface comes in **Korean and English** and follows your device language. There is no server, no account, and no network: every word stays on your device.
 
 Current version: **v0.3.0**.
 
@@ -58,6 +58,12 @@ Below is a summary. The full screen-by-screen guide is in the [Study Guide](http
 - Add, edit, and delete words with a term, meaning, example, and memo, and switch each word between `Memorized` and `Needs review`. Term and meaning are required; example and memo are optional.
 - A word with the same spelling cannot be stored twice in the same deck. The home screen shows each deck's word count, memorized count, and progress.
 
+### Learner profile (photo · name)
+
+- Tap the profile card at the top of the home screen to change the photo and name. **Choose photo** uses the Android photo picker (`PickVisualMedia`), so no storage permission is requested; the chosen photo is copied into the app's internal storage as a JPEG at most 512px on its longest side (deleting the original keeps the profile photo, and changing or removing the photo deletes the previous file).
+- With a name registered the home card reads `Jiu's wordbook`, and the quiz result (`Jiu, perfect! …`) and flashcard completion (`Jiu, all done!`) screens address you by name. Clearing the name brings back the generic wording.
+- The name and photo live only in `SharedPreferences` (`vocabook_prefs`) and app-internal storage, and are never sent anywhere.
+
 ### CSV import and export
 
 - Use **Import CSV** and **Export CSV** on a deck's detail screen; the Android file picker (SAF) reads or writes only the file you pick.
@@ -69,13 +75,14 @@ Below is a summary. The full screen-by-screen guide is in the [Study Guide](http
 - Tap a card to flip it in 3D between the term and the meaning, example, and memo, and use **Play pronunciation** to hear the term with the Android system TTS (US English, slightly slower).
 - `Got it` stores the word as memorized; `Review again` sends it back to needs-review and moves on to the next card.
 - Start with a single deck, or mix the words of every deck from the home screen.
+- Finishing the last card opens a completion screen with the number of cards viewed and words newly learned, cheering you on by learner name when one is registered (today's review ends the same way).
 
 ### Quiz (multiple choice · spelling)
 
 - Choose the **answer type** on the home screen or a deck's detail screen: `Multiple choice` or `Spelling`. The choice is stored on the device and kept after restarting the app.
 - Up to 10 random questions come from the selected deck (or all words). Multiple choice builds the choices from four meanings (4 words needed), while spelling shows the meaning and an example with the answer masked and asks you to type it (1 word is enough).
 - **Hint** shows the first letter and the letter count (`v _ _ _ _ _ _ _ _ _`), and a question answered with a hint does not count toward your score even when the spelling is right.
-- After the last question you get the number correct, accuracy, and an encouraging line, with `Try again` starting a fresh round. The grading and hint rules are in [SRS & Stats Rules › Spelling grading](https://github.com/hanjoongcho/vocabook/wiki/SRS-and-Stats-Rules#5-spelling-grading).
+- After the last question you get the number correct, accuracy, and an encouraging line, with `Try again` starting a fresh round. With a learner name registered, the result title and encouragement use it. The grading and hint rules are in [SRS & Stats Rules › Spelling grading](https://github.com/hanjoongcho/vocabook/wiki/SRS-and-Stats-Rules#5-spelling-grading).
 
 ### Review schedule (SRS) · Today's review
 
@@ -106,6 +113,7 @@ How each number is computed is in [SRS & Stats Rules › Study stats](https://gi
 
 ## Tech stack
 
+An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4), while the learner profile (name and photo) lives in `SharedPreferences` and app-internal storage. The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 19 JUnit and Robolectric classes (144 `@Test` methods).
 An MVVM app on Kotlin 2.4.21 and Jetpack Compose (Material 3). Every word, miss, review schedule, and study record is kept only on the device, in Room 2.8.5 (DB v4). The build uses Android Gradle Plugin 9.4.1, Gradle 9.6.0 and JDK 17 with `compileSdk` 37 / `minSdk` 26, and the JVM tests are 20 JUnit and Robolectric classes (145 `@Test` methods).
 
 The full table, covering dependency versions, the DB schema, tests and CI, is in [Architecture & Database › Tech stack](https://github.com/hanjoongcho/vocabook/wiki/Architecture-and-Database#2-tech-stack).
