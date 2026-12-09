@@ -21,12 +21,7 @@ data class PhotoCropTransform(
     val offsetX: Float = 0f,
     /** 세로 위치 비율입니다. 1이면 사진을 아래 끝까지 밀어 위쪽 부분이 보입니다. */
     val offsetY: Float = 0f,
-) {
-    companion object {
-        /** 아무것도 옮기지 않은 기본값입니다. 사진 가운데를 정사각형으로 자릅니다. */
-        val Default: PhotoCropTransform = PhotoCropTransform()
-    }
-}
+)
 
 /** 원본 사진에서 잘라 낼 정사각형입니다. [size]는 한 변 길이(px)입니다. */
 data class LearnerPhotoCropRect(

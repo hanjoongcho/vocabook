@@ -3432,7 +3432,7 @@ private fun LearnerProfileDialog(
                 decodeLearnerPhotoPreview(context, uri, LearnerPhotoCrop.SOURCE_MAX_SIZE)
             }
         cropSource = source
-        // 사진을 읽었으면 곷바로 자르기 화면을 열어 위치를 맞추게 합니다.
+        // 사진을 읽었으면 곧바로 자르기 화면을 열어 위치를 맞추게 합니다.
         if (source != null) showCropDialog = true
     }
 
