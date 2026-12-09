@@ -3387,7 +3387,7 @@ private fun TextInputDialog(
 /** 다이얼로그 미리보기 사진의 한 변 길이(px)입니다. 아바타(80dp)보다 조금 크게 잡습니다. */
 private const val PREVIEW_MAX_SIZE = 256
 
-/** 자르기 화면의 정사각형 뷰포트 한 변입니다. 작은 화면에서도 다이얼로그가 넘치지 않는 크기입니다. */
+/** 자르기 화면의 정사각형 뷰포트 한 변의 최대값입니다. 세로가 짧은 화면에서는 이보다 줄어듭니다. */
 private val CROP_VIEWPORT_SIZE = 264.dp
 
 /**
@@ -3576,6 +3576,9 @@ private fun LearnerPhotoCropDialog(
     onApply: (PhotoCropTransform) -> Unit,
 ) {
     var crop by remember(source) { mutableStateOf(initialCrop) }
+    // 가로 모드처럼 세로가 짧은 화면에서도 다이얼로그가 잘리지 않게 뷰포트를 화면 높이에 맞춥니다.
+    val configuration = LocalConfiguration.current
+    val viewportSize = min(CROP_VIEWPORT_SIZE.value, configuration.screenHeightDp * 0.5f).dp
     Dialog(
         onDismissRequest = onCancel,
         // 뷰포트 크기를 그대로 쓰려고 플랫폼 기본 폭 제한을 끄고 직접 가운데에 놓습니다.
@@ -3607,7 +3610,7 @@ private fun LearnerPhotoCropDialog(
                         source = source,
                         crop = crop,
                         onCropChange = { crop = it },
-                        modifier = Modifier.size(CROP_VIEWPORT_SIZE),
+                        modifier = Modifier.size(viewportSize),
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
