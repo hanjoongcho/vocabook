@@ -56,6 +56,11 @@ class EnglishResourcesTest {
         assertEquals("Jiu, all done!", context.getString(R.string.flashcard_result_title_named, "Jiu"))
         assertEquals("You went through all 12 cards", context.getString(R.string.flashcard_result_body, 12))
     }
+
+    @Test
+    fun wordEditorClipboardHintIsEnglish() {
+        assertEquals("Filled from clipboard JSON", context.getString(R.string.word_editor_clipboard_filled))
+    }
 }
 
 /**
@@ -88,5 +93,10 @@ class KoreanResourcesTest {
         assertEquals("지우님, 퀴즈 결과예요", context.getString(R.string.quiz_result_title_named, "지우"))
         assertEquals("지우님, 플래시카드 완료!", context.getString(R.string.flashcard_result_title_named, "지우"))
         assertEquals("새로 외운 단어 5개", context.getString(R.string.flashcard_result_memorized, 5))
+    }
+
+    @Test
+    fun wordEditorClipboardHintIsKorean() {
+        assertEquals("클립보드 JSON에서 불러왔어요", context.getString(R.string.word_editor_clipboard_filled))
     }
 }

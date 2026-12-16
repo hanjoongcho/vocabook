@@ -102,6 +102,7 @@
     <string name="word_editor_example">Example (optional)</string>
     <string name="word_editor_memo">Memo (optional)</string>
     <string name="word_editor_required">Enter both the word and its meaning</string>
+    <string name="word_editor_clipboard_filled">Filled from clipboard JSON</string>
 
     <!-- Flashcards -->
     <string name="flashcard_title">Flashcards</string>

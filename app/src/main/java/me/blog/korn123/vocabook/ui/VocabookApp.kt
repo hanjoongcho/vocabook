@@ -1,5 +1,7 @@
 package me.blog.korn123.vocabook.ui
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.speech.tts.TextToSpeech
@@ -139,6 +141,7 @@ import me.blog.korn123.vocabook.R
 import me.blog.korn123.vocabook.data.LearnerPhotoCrop
 import me.blog.korn123.vocabook.data.PhotoCropTransform
 import me.blog.korn123.vocabook.data.decodeLearnerPhotoPreview
+import me.blog.korn123.vocabook.domain.ClipboardWordParser
 import me.blog.korn123.vocabook.domain.QuizEngine
 import me.blog.korn123.vocabook.domain.ReviewScheduler
 import me.blog.korn123.vocabook.domain.SpellingRules
@@ -3765,10 +3768,16 @@ private fun WordEditorDialog(
     onSave: (String, String, String, String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var term by remember { mutableStateOf(word?.term.orEmpty()) }
-    var meaning by remember { mutableStateOf(word?.meaning.orEmpty()) }
-    var example by remember { mutableStateOf(word?.example.orEmpty()) }
-    var memo by remember { mutableStateOf(word?.memo.orEmpty()) }
+    val context = LocalContext.current
+    // 새 단어를 추가할 때만, 팝업이 처음 열릴 때 클립보드를 한 번 읽습니다(수정 중인 값은 건드리지 않음).
+    val clipboardDraft =
+        remember(word) {
+            if (word == null) ClipboardWordParser.parse(readClipboardText(context)) else null
+        }
+    var term by remember { mutableStateOf(clipboardDraft?.term ?: word?.term.orEmpty()) }
+    var meaning by remember { mutableStateOf(clipboardDraft?.meaning ?: word?.meaning.orEmpty()) }
+    var example by remember { mutableStateOf(clipboardDraft?.example ?: word?.example.orEmpty()) }
+    var memo by remember { mutableStateOf(clipboardDraft?.memo ?: word?.memo.orEmpty()) }
     val isValid = term.isNotBlank() && meaning.isNotBlank()
 
     AlertDialog(
@@ -3788,6 +3797,13 @@ private fun WordEditorDialog(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (clipboardDraft != null) {
+                    Text(
+                        text = stringResource(R.string.word_editor_clipboard_filled),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 OutlinedTextField(
                     value = term,
                     onValueChange = { term = it },
@@ -3839,4 +3855,19 @@ private fun WordEditorDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+/**
+ * 새 단어 팝업이 처음 열릴 때 한 번 읽는 클립보드 텍스트입니다.
+ *
+ * Android 12+에서는 앱이 화면에 떠 있을 때만 클립보드를 읽을 수 있어, 팝업이 그려지는 이 시점에 읽습니다.
+ * 클립보드가 비어 있거나 텍스트가 없으면 `null`입니다.
+ */
+private fun readClipboardText(context: Context): String? {
+    val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+    val clip = clipboardManager.primaryClip ?: return null
+    if (clip.itemCount == 0) {
+        return null
+    }
+    return clip.getItemAt(0).coerceToText(context)?.toString()
 }
