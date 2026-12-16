@@ -2,6 +2,7 @@ package me.blog.korn123.vocabook.domain
 
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /** 클립보드 JSON에서 읽은 단어 초안입니다. `example`·`memo`는 없으면 빈 문자열입니다. */
 data class ClipboardWord(
@@ -24,6 +25,7 @@ data class ClipboardWord(
 object ClipboardWordParser {
     private const val FENCE = "```"
     private const val JSON_LABEL = "json"
+    private const val END_OF_INPUT = '\u0000'
 
     private const val KEY_TERM = "word"
     private const val KEY_MEANING = "meaning"
@@ -37,9 +39,15 @@ object ClipboardWordParser {
         if (text.length < 2 || text.first() != '{' || text.last() != '}') {
             return null
         }
+        val tokener = JSONTokener(text)
         val json =
             try {
-                JSONObject(text)
+                val parsed = JSONObject(tokener)
+                // `JSONObject`는 객체 뒤에 남은 글자를 보지 않으므로, 남은 내용이 있으면 읽지 않습니다.
+                if (tokener.nextClean() != END_OF_INPUT) {
+                    return null
+                }
+                parsed
             } catch (ignored: JSONException) {
                 return null
             }
