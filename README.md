@@ -8,7 +8,7 @@
 
 내가 직접 만드는 영어 단어장입니다. 단어를 손으로 입력하거나 CSV로 한꺼번에 가져와 단어장(덱)별로 모으고, 플래시카드로 앞뒤를 뒤집어 보며 발음을 듣고, 4지선다 또는 스펠링 직접 입력 퀴즈로 외운 정도를 확인합니다. 틀린 단어는 오답 노트에 모여 집중 복습으로 다시 풀 수 있고, **복습 주기(SRS)** 가 단어마다 다시 볼 날을 정해 홈의 **오늘의 복습**으로 알려 줍니다. **학습 통계 대시보드**에서는 최근 7·30일 학습량과 정답률·연속 학습일을 확인합니다. 홈 맨 위에서 **학습자 사진과 이름**을 등록하면 홈·퀴즈 결과·플래시카드 완료 화면이 그 이름으로 말을 걸어 줍니다. 화면 문구는 **한국어와 영어**를 지원해 기기 언어를 따라갑니다. 서버·계정·네트워크 없이 모든 단어가 기기 안에 저장됩니다.
 
-현재 버전은 **v0.3.0**입니다.
+현재 버전은 **v0.7.0**입니다.
 
 ## 문서
 
@@ -25,7 +25,7 @@
 
 [![Download APK](https://img.shields.io/badge/Download-APK-FF6B35)](https://github.com/hanjoongcho/vocabook/releases)
 
-- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.3.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.3.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
+- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.6.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.6.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
 - 릴리스는 SemVer `v*` 태그로 배포하고, 태그를 푸시하면 GitHub Actions가 단위 테스트·서명 APK 빌드를 거쳐 Release에 APK를 첨부합니다. 최소 지원 버전은 Android 8.0(API 26)입니다.
 - 직접 빌드하려면 Android Studio에서 저장소를 열고 `Run`을 실행하거나 `./gradlew assembleDebug`로 디버그 APK를 만듭니다.
 
@@ -55,7 +55,9 @@
 ### 단어장과 단어
 
 - 단어장을 여러 개 만들고 이름을 바꾸거나 지웁니다(삭제는 확인 다이얼로그를 거치고 안의 단어도 함께 지워집니다). 처음 실행하면 **초등 저학년 기초 단어 100개**가 주제별 단어장 4권(**동물과 자연**·**학교와 가족**·**음식과 집**·**동작 · 색 · 마음**, 권당 25단어)으로 만들어집니다. 이미 쓰던 앱을 업데이트하면 빠진 기초 단어장만 한 번 채웁니다.
-- 영단어·뜻·예문·메모로 단어를 추가·수정·삭제하고, 단어마다 `외움` / `복습 필요` 상태를 직접 바꿉니다. 영단어와 뜻은 필수, 예문과 메모는 선택입니다.
+- 영단어·뜻·예문·메모로 단어를 추가·수정·삭제하고, 단어마다 `외움` / `복습 필요` 상태를 직접 바꿉니다. 영단어와 뜻은 필수, 예문과 메모는 선택입니다. 채팅·번역 앱에서 아래 같은 JSON을 복사해 두고 **단어 추가** 팝업을 열면 영단어·뜻·예문·메모가 미리 채워집니다(코드블록으로 감싼 JSON도 읽습니다). 이미 있는 단어를 수정할 때는 클립보드를 읽지 않습니다.
+
+  `{"word": "resilient", "meaning": "회복력 있는", "example": "She is resilient.", "memo": "형용사"}`
 - 같은 단어장 안에서 철자가 같은 단어는 두 번 저장되지 않습니다. 홈에서는 단어장마다 단어 수·외운 수·진행률을 봅니다.
 
 ### 학습자 프로필 (사진 · 이름)
@@ -134,10 +136,10 @@ Android SDK(플랫폼 37)와 JDK 17이 필요합니다.
 ./gradlew assembleRelease      # 릴리스 APK → app/build/outputs/apk/release/
 ```
 
-릴리스 빌드는 `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 네 환경 변수가 모두 있을 때만 서명됩니다. 버전은 `-PversionCode`, `-PversionName`으로 덮어쓸 수 있고, 값이 없으면 `versionCode 4`, `versionName 0.3.0`으로 빌드됩니다.
+릴리스 빌드는 `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` 네 환경 변수가 모두 있을 때만 서명됩니다. 버전은 `-PversionCode`, `-PversionName`으로 덮어쓸 수 있고, 값이 없으면 `versionCode 8`, `versionName 0.7.0`으로 빌드됩니다.
 
 ```bash
-./gradlew assembleRelease -PversionCode=5 -PversionName=0.4.0
+./gradlew assembleRelease -PversionCode=9 -PversionName=0.8.0
 ```
 
 ## 릴리스 배포
@@ -145,8 +147,8 @@ Android SDK(플랫폼 37)와 JDK 17이 필요합니다.
 지금까지의 릴리스 태그·날짜·주요 변경사항은 [릴리스 히스토리](https://github.com/hanjoongcho/vocabook/wiki/릴리스-히스토리)에 정리해 두었습니다. `v*` 형식의 SemVer 태그를 푸시하면 `.github/workflows/vocabook-release-apk.yml`이 JDK 17·SDK 37을 준비하고 `./gradlew testDebugUnitTest assembleRelease`를 실행한 뒤, `apksigner`로 서명을 검증하고 태그 이름으로 GitHub Release를 만들어 APK와 자동 생성된 릴리스 노트를 첨부합니다.
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 수동 실행(`workflow_dispatch`)에서는 `release_tag` 입력에 태그를 넣으면 같은 과정을 거치고, 비워 두면 APK 아티팩트만 업로드합니다. 필요한 시크릿은 `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` 네 가지입니다.
