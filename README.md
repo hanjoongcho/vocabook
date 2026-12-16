@@ -25,7 +25,7 @@
 
 [![Download APK](https://img.shields.io/badge/Download-APK-FF6B35)](https://github.com/hanjoongcho/vocabook/releases)
 
-- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.6.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.6.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
+- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.7.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.7.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
 - 릴리스는 SemVer `v*` 태그로 배포하고, 태그를 푸시하면 GitHub Actions가 단위 테스트·서명 APK 빌드를 거쳐 Release에 APK를 첨부합니다. 최소 지원 버전은 Android 8.0(API 26)입니다.
 - 직접 빌드하려면 Android Studio에서 저장소를 열고 `Run`을 실행하거나 `./gradlew assembleDebug`로 디버그 APK를 만듭니다.
 
@@ -116,7 +116,7 @@
 
 ## 기술 스택
 
-Kotlin 2.4.21과 Jetpack Compose(Material 3) 기반의 MVVM 앱입니다. 단어·오답·복습 일정·학습 기록은 모두 기기 안 Room 2.8.5(DB v4)에만 저장하고, 학습자 프로필(이름·사진)은 `SharedPreferences`와 앱 내부 저장소에 둡니다. 빌드는 Android Gradle Plugin 9.4.1·Gradle 9.6.0·JDK 17에 `compileSdk` 37 / `minSdk` 26이며, 테스트는 JUnit·Robolectric 기반 JVM 테스트 23개 클래스(`@Test` 182개)입니다.
+Kotlin 2.4.21과 Jetpack Compose(Material 3) 기반의 MVVM 앱입니다. 단어·오답·복습 일정·학습 기록은 모두 기기 안 Room 2.8.5(DB v4)에만 저장하고, 학습자 프로필(이름·사진)은 `SharedPreferences`와 앱 내부 저장소에 둡니다. 빌드는 Android Gradle Plugin 9.4.1·Gradle 9.6.0·JDK 17에 `compileSdk` 37 / `minSdk` 26이며, 테스트는 JUnit·Robolectric 기반 JVM 테스트 24개 클래스(`@Test` 198개)입니다.
 
 의존성 버전과 DB 스키마·테스트·CI까지 담은 전체 표는 [아키텍처 및 DB 스키마 › 기술 스택](https://github.com/hanjoongcho/vocabook/wiki/아키텍처-및-DB-스키마#2-기술-스택)에 있습니다.
 
