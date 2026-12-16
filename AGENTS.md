@@ -33,7 +33,7 @@
 | 데이터 | Room 2.8.5 + KSP 2.3.15, DB `vocabook.db`, 테이블 `decks` · `words` · `wrong_answers` · `study_logs` (버전 4), 스키마 `app/schemas` | `data/local/VocabookDatabase.kt` |
 | 음성 | Android `TextToSpeech`(Locale.US) — 플래시카드 발음 | `ui/VocabookApp.kt` |
 | 다국어 | 한국어 `values/`(기본) · 영어 `values-en/` 1:1, 앱별 언어(Android 13+) `res/xml/locales_config.xml`(`ko`·`en`) + 매니페스트 `android:localeConfig` | `app/src/main/res/values*/strings.xml`, `app/src/main/AndroidManifest.xml` |
-| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 182개(23클래스), 모두 `app/src/test` | `gradle/libs.versions.toml` |
+| 테스트 | JUnit 4.13.2, Robolectric 4.18.1, `androidx.test:core` 1.7.0 — JVM 테스트 198개(24클래스), 모두 `app/src/test` | `gradle/libs.versions.toml` |
 | CI | GitHub Actions — `v*` 태그 푸시 시 테스트 + 서명 Release APK 빌드·첨부 | `.github/workflows/vocabook-release-apk.yml` |
 | 라이선스 | GPL-3.0 | `LICENSE` |
 
@@ -59,6 +59,7 @@ app/src/main/java/me/blog/korn123/vocabook/
 │                              #   QuizInputMode, QuizQuestion, QuizSession, QuizAnswerOutcome, QuizState,
 │                              #   WrongReviewState, ImportSummary, Notice, VocabookUiState
 ├── domain/                    # Android 의존 없는 순수 Kotlin
+│   ├── ClipboardWordParser.kt # 클립보드 JSON → 단어 초안 파서(코드펜스 제거·필수 키 검사)
 │   ├── CsvCodec.kt            # CSV 파서/포매터 (따옴표·줄바꿈·BOM·헤더 별칭)
 │   ├── QuizEngine.kt          # 4지선다·스펠링 문제 생성, 채점(힌트 포함), 다음 문제
 │   ├── ReviewScheduler.kt     # 복습 주기(SRS) 간격·숙련도·날짜 경계(ZoneId) 계산, 오늘 복습 대상 고르기
@@ -202,7 +203,7 @@ app/src/main/res/
 ```
 
 - Room DAO 테스트는 Robolectric으로 실제 SQLite를 씁니다(`@RunWith(RobolectricTestRunner::class)`). 마이그레이션 테스트도 같은 JVM 테스트에서 돌립니다(`WrongAnswerMigrationTest`, `ReviewMigrationTest`, `StudyLogMigrationTest`).
-- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소·사진 자르기·기초 단어장 시드)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 182개입니다.
+- 새 규칙(CSV·퀴즈·오답·복습 주기·학습 통계·저장소·사진 자르기·기초 단어장 시드·클립보드 JSON)에는 같은 커밋에 단위 테스트를 추가합니다. 현재 JVM 테스트는 198개입니다.
 - 기초 단어장 시드는 `StarterDeckContentTest`(콘텐츠 규칙)·`StarterDeckSeedTest`(빈 DB·빠진 권·깃발·중단 후 재시도)·`StarterDeckSeedCallbackTest`(새 설치 `onCreate`)가 확인합니다. `VocabookApplication.onCreate`가 시드를 부르므로 이 테스트들은 `@Config(application = Application::class)`로 앱 콜백을 끄고 직접 시드합니다.
 - 학습 통계 규칙은 순수 JVM 테스트(`StudyStatsTest`)로 날짜 경계·빈 날 0 채우기·streak·정답률·빈 데이터를 고정하고, 저장 경로는 `StudyLogRoomTest`가 실제 SQLite에서 날짜별 누적을 확인합니다.
 - 복습 주기 규칙은 순수 JVM 테스트(`ReviewSchedulerTest`)로 간격·숙련도·`Asia/Seoul` 날짜 경계·오늘 복습 대상 필터링을 고정하고, 저장소 경로는 `ReviewRoomTest`가 실제 SQLite에서 확인합니다.
@@ -210,6 +211,7 @@ app/src/main/res/
 - `EnglishResourcesTest`(`qualifiers = "en"`)·`KoreanResourcesTest`(`qualifiers = "ko"`)는 Robolectric으로 실제 리소스 해석을 확인합니다. 이를 위해 `app/build.gradle.kts`의 `testOptions.unitTests.isIncludeAndroidResources = true`가 켜져 있으니 끄지 마세요.
 - 퀴즈 입력 방식 저장은 SharedPreferences를 쓰므로 `QuizInputModeStoreTest`가 Robolectric으로 실제 저장·복원(deprecated 값 fallback 포함)을 확인합니다. 스펠링 규칙·힌트·예문 가리기는 순수 JVM 테스트(`SpellingRulesTest`)로 검증합니다.
 - 학습자 프로필은 `LearnerProfileStoreTest`가 가짜 사진 저장소(`LearnerPhotoFiles`)로 이름 저장·사진 교체·삭제 순서와 자르기 값 전달을, `LearnerPhotoFilesTest`가 실제 파일로 512×512 자르기·고유 파일명·삭제를 확인합니다. 사진 자르기 계산은 `LearnerPhotoCropTest`가 기본·확대·끝까지 민 위치·범위 제한·화면에 그리는 영역과 자르는 영역의 일치를 확인합니다.
+- 클립보드 JSON 파서는 `ClipboardWordParserTest`가 코드펜스 제거·필수 키·비문자열 값·주변 텍스트 무시를 확인합니다. 파서가 Android 표준 `org.json`을 쓰므로 이 테스트도 Robolectric으로 돌립니다.
 
 ---
 
@@ -288,3 +290,16 @@ app/src/main/res/
 - 이름이 비어 있으면 홈 카드가 `학습자 프로필 설정`, 설정돼 있으면 `○○님의 단어장`(`profile_greeting`)입니다. 이름은 퀴즈 결과(`quiz_result_title_named`·`quiz_result_perfect_named` 등)와 플래시카드 완료 화면(`flashcard_result_title_named`·`flashcard_result_praise_named`)에서만 불리며, 빈 이름이면 기존 일반 문구를 그대로 씁니다.
 - 플래시카드는 마지막 카드를 넘기면 `Screen.FlashcardResult`(완료 화면)로 바뀌고, 끝난 판은 `uiState.flashcard`에 그대로 남겨 본 카드 수·새로 외운 수를 보여 줍니다. 뒤로 가기는 `goBack()`이 그 판의 단어장 상세(없으면 홈)로 돌려보냅니다.
 - 프로필 저장은 `VocabookViewModel.saveLearnerProfile(name, pickedPhoto, removePhoto, crop)` 하나로 처리합니다(사진 읽기 실패 시 이름만 저장하고 `Notice.ProfilePhotoFailed`).
+
+---
+
+## 13. 단어 추가 팝업 · 클립보드 JSON
+
+- 단어 추가 팝업(`ui/VocabookApp.kt`의 `WordEditorDialog`)은 **새 단어(`word == null`)로 처음 열릴 때 한 번만** 클립보드를 읽어, 아래 JSON이 있으면 영단어·뜻·예문·메모를 미리 채웁니다. 기존 단어 수정에는 읽지 않습니다(수정 중인 값이 덮이면 안 됨).
+
+  `{"word": "resilient", "meaning": "회복력 있는", "example": "She is resilient.", "memo": "형용사"}`
+
+- 파싱 규칙은 `domain/ClipboardWordParser` 하나에 있습니다. 앞뒤 공백을 지우고 마크다운 코드펜스(`json` 표시가 붙은 것 포함)를 벗긴 뒤, JSON **객체**이고 `word`·`meaning`이 비어 있지 않은 문자열일 때만 값을 돌려줍니다. `example`·`memo`는 선택(없거나 문자열이 아니면 빈 문자열)이고, 일반 텍스트·배열·다른 구조·필수 키 누락은 `null`로 조용히 무시합니다.
+- 채웠을 때만 입력칸 위에 `word_editor_clipboard_filled`(`클립보드 JSON에서 불러왔어요` / `Filled from clipboard JSON`) 한 줄을 보여 줍니다. `비우기` 버튼은 두지 않습니다.
+- 클립보드 읽기는 `ui/VocabookApp.kt`의 `readClipboardText()`가 Android `ClipboardManager`로 합니다. Android 12+에서는 앱이 화면에 떠 있을 때만 읽을 수 있어 팝업이 그려지는 시점에 한 번 읽고, 시스템이 "붙여넣음" 안내를 한 번 띄울 수 있습니다. 읽은 내용은 기기 밖으로 보내지 않습니다.
+- `org.json`은 Android 표준 라이브러리라 `domain/`이 android·androidx를 import하지 않는 규칙에는 걸리지 않지만, 순수 JVM에는 없으므로 `ClipboardWordParserTest`는 Robolectric으로 실행합니다.

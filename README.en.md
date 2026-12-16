@@ -55,7 +55,9 @@ Below is a summary. The full screen-by-screen guide is in the [Study Guide](http
 ### Decks and words
 
 - Create several decks, rename them, or delete them (deleting asks for confirmation and takes the words with it). On first launch **100 elementary starter words** are seeded as four themed decks (**Animals & Nature**, **School & Family**, **Food & Home**, **Actions, Colors & Feelings**, 25 words each). Updating an existing install fills in only the starter decks it is missing, once.
-- Add, edit, and delete words with a term, meaning, example, and memo, and switch each word between `Memorized` and `Needs review`. Term and meaning are required; example and memo are optional.
+- Add, edit, and delete words with a term, meaning, example, and memo, and switch each word between `Memorized` and `Needs review`. Term and meaning are required; example and memo are optional. If you copy JSON like the line below from a chat or translation app, opening **Add word** pre-fills the term, meaning, example, and memo (JSON wrapped in a code block works too). Editing an existing word never reads the clipboard.
+
+  `{"word": "resilient", "meaning": "able to recover quickly", "example": "She is resilient.", "memo": "adjective"}`
 - A word with the same spelling cannot be stored twice in the same deck. The home screen shows each deck's word count, memorized count, and progress.
 
 ### Learner profile (photo · name)
