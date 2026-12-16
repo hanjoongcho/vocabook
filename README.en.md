@@ -8,7 +8,7 @@
 
 An English wordbook I build for myself. Type words in by hand or import them in bulk from a CSV file, group them into decks, flip through them as flashcards with pronunciation, and check how well you know them with a multiple-choice or spelling quiz. Words you miss collect in **Missed words** for a focused review, a **spaced repetition (SRS)** schedule decides when each word comes back and shows it in **Today's review**, and the **study stats dashboard** shows your last 7 or 30 days of study, accuracy, and streak. Register a **learner photo and name** at the top of the home screen and the home card, quiz results, and flashcard completion screens greet you by name. The interface comes in **Korean and English** and follows your device language. There is no server, no account, and no network: every word stays on your device.
 
-Current version: **v0.3.0**.
+Current version: **v0.7.0**.
 
 ## Documentation
 
@@ -25,7 +25,7 @@ More detail on usage, rules, and internals lives in the [wiki](https://github.co
 
 [![Download APK](https://img.shields.io/badge/Download-APK-FF6B35)](https://github.com/hanjoongcho/vocabook/releases)
 
-- Get the latest APK as `app-release.apk` from [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest). The latest release is [v0.3.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.3.0) and the first release is [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1).
+- Get the latest APK as `app-release.apk` from [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest). The latest release is [v0.6.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.6.0) and the first release is [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1).
 - Releases ship as SemVer `v*` tags; pushing a tag makes GitHub Actions run the unit tests and a signed build, then attach the APK to the release. The minimum supported version is Android 8.0 (API 26).
 - To build yourself, open the repository in Android Studio and press `Run`, or make a debug APK with `./gradlew assembleDebug`.
 
@@ -136,10 +136,10 @@ Android SDK (platform 37) and JDK 17 are required.
 ./gradlew assembleRelease      # release APK → app/build/outputs/apk/release/
 ```
 
-The release build is signed only when all four of `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` are set. Override the version with `-PversionCode` and `-PversionName`; without them the build uses `versionCode 4` and `versionName 0.3.0`.
+The release build is signed only when all four of `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` are set. Override the version with `-PversionCode` and `-PversionName`; without them the build uses `versionCode 8` and `versionName 0.7.0`.
 
 ```bash
-./gradlew assembleRelease -PversionCode=5 -PversionName=0.4.0
+./gradlew assembleRelease -PversionCode=9 -PversionName=0.8.0
 ```
 
 ## Publishing a release
@@ -147,8 +147,8 @@ The release build is signed only when all four of `ANDROID_KEYSTORE_PATH`, `ANDR
 Release tags, dates, and highlights so far are in [Release History](https://github.com/hanjoongcho/vocabook/wiki/Release-History). Pushing a SemVer `v*` tag makes `.github/workflows/vocabook-release-apk.yml` set up JDK 17 and SDK 37, run `./gradlew testDebugUnitTest assembleRelease`, verify the signature with `apksigner`, and create a GitHub Release for the tag with the APK and generated release notes.
 
 ```bash
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.7.0
+git push origin v0.7.0
 ```
 
 A manual run (`workflow_dispatch`) with a `release_tag` input does the same and creates the release; leaving it empty uploads the APK artifact only. The required secrets are `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
