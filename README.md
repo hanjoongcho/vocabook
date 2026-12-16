@@ -25,7 +25,7 @@
 
 [![Download APK](https://img.shields.io/badge/Download-APK-FF6B35)](https://github.com/hanjoongcho/vocabook/releases)
 
-- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.6.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.6.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
+- 최신 APK는 [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest)에서 `app-release.apk`로 내려받습니다. 최신 릴리스는 [v0.7.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.7.0), 첫 릴리스는 [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1)입니다.
 - 릴리스는 SemVer `v*` 태그로 배포하고, 태그를 푸시하면 GitHub Actions가 단위 테스트·서명 APK 빌드를 거쳐 Release에 APK를 첨부합니다. 최소 지원 버전은 Android 8.0(API 26)입니다.
 - 직접 빌드하려면 Android Studio에서 저장소를 열고 `Run`을 실행하거나 `./gradlew assembleDebug`로 디버그 APK를 만듭니다.
 
