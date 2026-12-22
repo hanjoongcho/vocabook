@@ -25,7 +25,7 @@ More detail on usage, rules, and internals lives in the [wiki](https://github.co
 
 ## Download
 
-[![Download APK](https://img.shields.io/badge/Download-APK-FF6B35)](https://github.com/hanjoongcho/vocabook/releases)
+[![Download APK](https://img.shields.io/badge/Download-APK-07ABB3)](https://github.com/hanjoongcho/vocabook/releases)
 
 - Get the latest APK as `app-release.apk` from [GitHub Releases](https://github.com/hanjoongcho/vocabook/releases/latest). The latest release is [v0.7.0](https://github.com/hanjoongcho/vocabook/releases/tag/v0.7.0) and the first release is [v0.0.1](https://github.com/hanjoongcho/vocabook/releases/tag/v0.0.1).
 - Releases ship as SemVer `v*` tags; pushing a tag makes GitHub Actions run the unit tests and a signed build, then attach the APK to the release. The minimum supported version is Android 8.0 (API 26).
