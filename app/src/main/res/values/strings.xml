@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">vocabook</string>
+    <string name="app_name">단어장</string>
 
     <!-- 공통 -->
     <string name="action_cancel">취소</string>
