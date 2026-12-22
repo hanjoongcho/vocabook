@@ -6,6 +6,8 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](./LICENSE)
 [![Wiki](https://img.shields.io/badge/docs-wiki-blue)](https://github.com/hanjoongcho/vocabook/wiki/Home-en)
 
+<img src="screenshots/ic_launcher.png" >
+
 An English wordbook I build for myself. Type words in by hand or import them in bulk from a CSV file, group them into decks, flip through them as flashcards with pronunciation, and check how well you know them with a multiple-choice or spelling quiz. Words you miss collect in **Missed words** for a focused review, a **spaced repetition (SRS)** schedule decides when each word comes back and shows it in **Today's review**, and the **study stats dashboard** shows your last 7 or 30 days of study, accuracy, and streak. Register a **learner photo and name** at the top of the home screen and the home card, quiz results, and flashcard completion screens greet you by name. The interface comes in **Korean and English** and follows your device language. There is no server, no account, and no network: every word stays on your device.
 
 Current version: **v0.7.0**.
