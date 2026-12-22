@@ -1778,7 +1778,7 @@ private fun FlashcardScreen(
                     onClick = { onMark(true) },
                     modifier = Modifier.weight(1f).height(52.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = CorrectGreen),
+                    colors = ButtonDefaults.buttonColors(containerColor = CorrectGreen, contentColor = Color.White),
                 ) {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -2363,6 +2363,7 @@ private fun QuizFeedback(
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = if (outcome == QuizAnswerOutcome.Correct) CorrectGreen else MaterialTheme.colorScheme.primary,
+                contentColor = if (outcome == QuizAnswerOutcome.Correct) Color.White else MaterialTheme.colorScheme.onPrimary,
             ),
     ) {
         Text(
